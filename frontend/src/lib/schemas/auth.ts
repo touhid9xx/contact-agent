@@ -9,15 +9,21 @@ export const tenantIdSchema = z
   .string()
   .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, "Tenant ID must be a valid UUID");
 
+/** Login/register tenant input: UUID string OR organization name (resolved server-side). */
+export const tenantRefSchema = z
+  .string()
+  .trim()
+  .min(1, "Tenant ID or organization name is required");
+
 export const loginSchema = z.object({
-  tenantId: tenantIdSchema,
+  tenantRef: tenantRefSchema,
   email: z.email("Enter a valid email address"),
   password: z.string().min(1, "Password is required"),
 });
 export type LoginFormValues = z.infer<typeof loginSchema>;
 
 export const registerSchema = z.object({
-  tenantId: tenantIdSchema,
+  tenantRef: tenantRefSchema,
   email: z.email("Enter a valid email address"),
   password: z
     .string()

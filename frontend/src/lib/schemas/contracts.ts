@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { tenantIdSchema } from "@/lib/schemas/auth";
+import { tenantIdSchema, tenantRefSchema } from "@/lib/schemas/auth";
 
 /** Contract status vocabulary mirrors backend domain ContractStatus. */
 export const CONTRACT_STATUSES = [
@@ -44,7 +44,7 @@ export const STATUS_LABELS: Record<ContractStatus, string> = {
 /** JSON ingest form (backend POST /api/v1/contracts/ingest lands in B4). */
 export const ingestSchema = z
   .object({
-    tenantId: tenantIdSchema,
+    tenantRef: tenantRefSchema,
     contractReference: z.string().trim().min(1, "Contract reference is required"),
     startDate: z.string().optional(),
     endDate: z.string().optional(),
@@ -54,3 +54,27 @@ export const ingestSchema = z
     path: ["endDate"],
   });
 export type IngestFormValues = z.infer<typeof ingestSchema>;
+
+/** Backend ContractResponse mirror (B4) — responses are Zod-validated at the API boundary. */
+export const contractResponseSchema = z.object({
+  id: tenantIdSchema,
+  tenant_id: tenantIdSchema,
+  uploaded_by: tenantIdSchema,
+  status: z.enum(CONTRACT_STATUSES),
+  pdf_sha256: z.string(),
+  pdf_path: z.string(),
+  start_date: z.string().nullable(),
+  end_date: z.string().nullable(),
+  version: z.number().int(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+export type Contract = z.infer<typeof contractResponseSchema>;
+
+export const contractListResponseSchema = z.object({
+  items: z.array(contractResponseSchema),
+  total: z.number().int().nonnegative(),
+  limit: z.number().int(),
+  offset: z.number().int(),
+});
+export type ContractList = z.infer<typeof contractListResponseSchema>;

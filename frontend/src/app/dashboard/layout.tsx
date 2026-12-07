@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -35,8 +35,33 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Agent decisions", href: "/dashboard/agent", icon: Bot },
 ];
 
-export default function DashboardLayout({ children }: Readonly<{ children: ReactNode }>) {
+function DashboardNav() {
   const pathname = usePathname();
+  return (
+    <nav aria-label="Dashboard" className="flex-1 space-y-1 p-3">
+      {NAV_ITEMS.map(({ label, href, icon: Icon }) => {
+        const isActive = href === "/dashboard" ? pathname === href : pathname.startsWith(href);
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={isActive ? "page" : undefined}
+            className={cn(
+              "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+              "hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              isActive ? "bg-muted text-foreground" : "text-muted-foreground",
+            )}
+          >
+            <Icon aria-hidden="true" className="size-4" />
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export default function DashboardLayout({ children }: Readonly<{ children: ReactNode }>) {
   const { user, signOut } = useAuth();
 
   return (
@@ -48,26 +73,9 @@ export default function DashboardLayout({ children }: Readonly<{ children: React
           </span>
           <span className="text-sm font-semibold tracking-tight">Contract Agent</span>
         </div>
-        <nav aria-label="Dashboard" className="flex-1 space-y-1 p-3">
-          {NAV_ITEMS.map(({ label, href, icon: Icon }) => {
-            const isActive = href === "/dashboard" ? pathname === href : pathname.startsWith(href);
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={isActive ? "page" : undefined}
-                className={cn(
-                  "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                  "hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                  isActive ? "bg-muted text-foreground" : "text-muted-foreground",
-                )}
-              >
-                <Icon aria-hidden="true" className="size-4" />
-                {label}
-              </Link>
-            );
-          })}
-        </nav>
+        <Suspense fallback={<nav aria-label="Dashboard" className="flex-1 p-3" />}>
+          <DashboardNav />
+        </Suspense>
         <p className="border-t px-5 py-3 text-xs text-muted-foreground">
           Signed in as {user?.email ?? "…"}
         </p>

@@ -58,7 +58,7 @@ async def _amain() -> int:
         existing = container.user_repo.get_by_email(tenant, ADMIN_EMAIL)
         if existing is None:
             user = await register.execute(
-                tenant_id=TENANT_ID, email=ADMIN_EMAIL, password=password
+                tenant_ref=str(TENANT_ID), email=ADMIN_EMAIL, password=password
             )
             action = "created"
         else:
@@ -82,7 +82,7 @@ async def _amain() -> int:
             token_issuer=container.token_issuer,
         )
         pair = await login.execute(
-            tenant_id=TENANT_ID, email=ADMIN_EMAIL, password=password
+            tenant_ref=ORG_NAME, email=ADMIN_EMAIL, password=password
         )
         print(f"SEEDED action={action} email={ADMIN_EMAIL} role=admin org={ORG_NAME}")
         print(f"TENANT_ID={TENANT_ID}")

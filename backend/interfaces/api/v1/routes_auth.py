@@ -50,7 +50,7 @@ async def register(
     register_user: Annotated[RegisterUser, Depends(get_register_user)],
 ) -> User:
     return await register_user.execute(
-        tenant_id=payload.tenant_id, email=payload.email, password=payload.password
+        tenant_ref=payload.tenant_id, email=payload.email, password=payload.password
     )
 
 
@@ -62,7 +62,7 @@ async def login(
     login_user: Annotated[LoginUser, Depends(get_login_user)],
 ) -> TokenPairResponse:
     pair = await login_user.execute(
-        tenant_id=payload.tenant_id, email=payload.email, password=payload.password
+        tenant_ref=payload.tenant_id, email=payload.email, password=payload.password
     )
     return TokenPairResponse(
         access_token=pair.access_token,

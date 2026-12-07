@@ -10,7 +10,7 @@ TENANT_ID = uuid4()
 
 
 def _register(password: str) -> RegisterRequest:
-    return RegisterRequest(tenant_id=TENANT_ID, email="ada@example.com", password=password)
+    return RegisterRequest(tenant_id=str(TENANT_ID), email="ada@example.com", password=password)
 
 
 def test_strong_password_accepted() -> None:

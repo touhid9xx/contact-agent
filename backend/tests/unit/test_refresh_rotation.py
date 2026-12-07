@@ -77,27 +77,29 @@ def _stack() -> tuple[RegisterUser, LoginUser, RefreshToken, LogoutUser, FakeUse
 
 
 async def _register_and_login(register: RegisterUser, login: LoginUser) -> tuple[User, str, str]:
-    user = await register.execute(tenant_id=TENANT.value, email=EMAIL, password=PASSWORD)
-    pair = await login.execute(tenant_id=TENANT.value, email=EMAIL, password=PASSWORD)
+    user = await register.execute(tenant_ref=str(TENANT.value), email=EMAIL, password=PASSWORD)
+    pair = await login.execute(tenant_ref=str(TENANT.value), email=EMAIL, password=PASSWORD)
     return user, pair.access_token, pair.refresh_token
 
 
 @pytest.mark.asyncio
 async def test_register_duplicate_email_conflict() -> None:
     register, _, _, _, _ = _stack()
-    await register.execute(tenant_id=TENANT.value, email=EMAIL, password=PASSWORD)
+    await register.execute(tenant_ref=str(TENANT.value), email=EMAIL, password=PASSWORD)
     with pytest.raises(ConflictError):
-        await register.execute(tenant_id=TENANT.value, email=EMAIL, password=PASSWORD)
+        await register.execute(tenant_ref=str(TENANT.value), email=EMAIL, password=PASSWORD)
 
 
 @pytest.mark.asyncio
 async def test_login_wrong_password_and_unknown_email_raise_same_error() -> None:
     register, login, _, _, _ = _stack()
-    await register.execute(tenant_id=TENANT.value, email=EMAIL, password=PASSWORD)
+    await register.execute(tenant_ref=str(TENANT.value), email=EMAIL, password=PASSWORD)
     with pytest.raises(AuthenticationError):
-        await login.execute(tenant_id=TENANT.value, email=EMAIL, password="Wr0ng!Passw0rd")
+        await login.execute(tenant_ref=str(TENANT.value), email=EMAIL, password="Wr0ng!Passw0rd")
     with pytest.raises(AuthenticationError):
-        await login.execute(tenant_id=TENANT.value, email="nobody@example.com", password=PASSWORD)
+        await login.execute(
+            tenant_ref=str(TENANT.value), email="nobody@example.com", password=PASSWORD
+        )
 
 
 @pytest.mark.asyncio
@@ -137,6 +139,6 @@ async def test_logout_revokes_refresh_token() -> None:
 @pytest.mark.asyncio
 async def test_register_assigns_viewer_role() -> None:
     register, _, _, _, _ = _stack()
-    user = await register.execute(tenant_id=TENANT.value, email=EMAIL, password=PASSWORD)
+    user = await register.execute(tenant_ref=str(TENANT.value), email=EMAIL, password=PASSWORD)
     assert user.role is Role.VIEWER
     assert user.is_active is True

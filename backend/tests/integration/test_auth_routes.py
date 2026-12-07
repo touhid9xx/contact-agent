@@ -181,6 +181,22 @@ def test_admin_check_allows_admin(
     assert response.json()["role"] == "admin"
 
 
+def test_login_with_organization_name_resolves_tenant(auth_client: TestClient) -> None:
+    # Register under the deterministic tenant for org "testorg", then log in
+    # using the NAME instead of its UUID — resolution must land on same tenant.
+    registered = auth_client.post(
+        "/api/v1/auth/register",
+        json={"tenant_id": "testorg", "email": EMAIL, "password": PASSWORD},
+    )
+    assert registered.status_code == 201
+    login = auth_client.post(
+        "/api/v1/auth/login",
+        json={"tenant_id": "testorg", "email": EMAIL, "password": PASSWORD},
+    )
+    assert login.status_code == 200
+    assert login.json()["token_type"] == "bearer"
+
+
 def test_login_rate_limit_after_five_per_minute(auth_client: TestClient) -> None:
     _register(auth_client)
     for _ in range(5):

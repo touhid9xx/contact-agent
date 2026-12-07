@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/contracts/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -16,33 +16,22 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useContractsMock } from "@/lib/hooks/use-contracts-mock";
+import { useContracts } from "@/lib/hooks/use-contracts";
 import {
   CONTRACT_STATUSES,
   STATUS_LABELS,
   parseContractStatusFilter,
-  type ContractStatus,
 } from "@/lib/schemas/contracts";
+import { useAuthStore } from "@/lib/stores/auth-store";
 import { cn } from "@/lib/utils";
 
 const PAGE_SIZE = 5;
-
-const STATUS_BADGE_CLASSES: Record<ContractStatus, string> = {
-  uploaded: "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200",
-  extracting: "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200",
-  needs_review: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200",
-  scheduled: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
-  notified: "bg-sky-600 text-white dark:bg-sky-600 dark:text-white",
-  responded: "bg-emerald-600 text-white dark:bg-emerald-600 dark:text-white",
-  escalated: "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200",
-  expired: "bg-muted text-muted-foreground",
-  deleted: "bg-muted text-muted-foreground line-through",
-};
 
 function ContractsExplorer() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const accessToken = useAuthStore((state) => state.accessToken);
   const status = parseContractStatusFilter(searchParams.get("status"));
   const [page, setPage] = useState(1);
 
@@ -50,11 +39,11 @@ function ContractsExplorer() {
     setPage(1);
   }, [status]);
 
-  const { data, isPending, isError } = useContractsMock(status);
-  const contracts = data ?? [];
-  const totalPages = Math.max(1, Math.ceil(contracts.length / PAGE_SIZE));
+  const { data, isPending, isError } = useContracts(status, page, PAGE_SIZE);
+  const contracts = data?.items ?? [];
+  const total = data?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
-  const pageRows = contracts.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   function onStatusChange(value: string) {
     const params = new URLSearchParams(searchParams.toString());
@@ -98,7 +87,14 @@ function ContractsExplorer() {
         </select>
       </div>
 
-      {isPending ? (
+      {!accessToken ? (
+        <p className="text-sm text-muted-foreground">
+          <Link href="/login" className="font-medium text-primary underline-offset-4 hover:underline">
+            Sign in
+          </Link>{" "}
+          to view contracts.
+        </p>
+      ) : isPending ? (
         <p className="text-sm text-muted-foreground">Loading contracts…</p>
       ) : isError ? (
         <p role="alert" className="text-sm text-destructive">
@@ -134,27 +130,30 @@ function ContractsExplorer() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {pageRows.map((contract) => (
-                  <TableRow key={contract.id}>
+                {contracts.map((contract) => (
+                  <TableRow key={contract.id} data-testid="contracts-row">
                     <TableCell>
-                      <div className="font-medium">{contract.fileName}</div>
+                      <Link
+                        href={`/dashboard/contracts/${contract.id}`}
+                        className="font-medium text-primary underline-offset-4 hover:underline"
+                      >
+                        {contract.pdf_path.split(/[\\/]/).pop() || "Ingested contract"}
+                      </Link>
                       <div className="text-xs text-muted-foreground">{contract.id.slice(0, 8)}</div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className={STATUS_BADGE_CLASSES[contract.status]}>
-                        {STATUS_LABELS[contract.status]}
-                      </Badge>
+                      <StatusBadge status={contract.status} />
                     </TableCell>
-                    <TableCell>{contract.endDate}</TableCell>
-                    <TableCell>{contract.createdAt}</TableCell>
+                    <TableCell>{contract.end_date ?? "—"}</TableCell>
+                    <TableCell>{contract.created_at.slice(0, 10)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </div>
-          <div className={cn("flex items-center justify-between")}>
+          <div className="flex items-center justify-between">
             <p className="text-sm text-muted-foreground">
-              Page {safePage} of {totalPages} · {contracts.length} contracts
+              Page {safePage} of {totalPages} · {total} contracts
             </p>
             <div className="flex gap-2">
               <Button

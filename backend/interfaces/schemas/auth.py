@@ -12,7 +12,8 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class RegisterRequest(BaseModel):
-    tenant_id: UUID
+    # Accepts a tenant UUID string OR an organization name (resolved server-side).
+    tenant_id: str = Field(min_length=1)
     email: EmailStr
     password: str = Field(min_length=12)
 
@@ -33,7 +34,8 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    tenant_id: UUID
+    # Accepts a tenant UUID string OR an organization name (resolved server-side).
+    tenant_id: str = Field(min_length=1)
     email: EmailStr
     password: str
 

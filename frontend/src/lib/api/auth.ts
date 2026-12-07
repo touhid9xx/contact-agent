@@ -12,14 +12,14 @@ export interface TokenPair {
 export function registerUser(values: RegisterFormValues): Promise<SessionUser> {
   return apiRequest<SessionUser>("/api/v1/auth/register", {
     method: "POST",
-    body: { tenant_id: values.tenantId, email: values.email, password: values.password },
+    body: { tenant_id: values.tenantRef, email: values.email, password: values.password },
   });
 }
 
 export function loginUser(values: LoginFormValues): Promise<TokenPair> {
   return apiRequest<TokenPair>("/api/v1/auth/login", {
     method: "POST",
-    body: { tenant_id: values.tenantId, email: values.email, password: values.password },
+    body: { tenant_id: values.tenantRef, email: values.email, password: values.password },
   });
 }
 

@@ -5,8 +5,6 @@ dummy Argon2 verify runs on the unknown-user path so timing does not reveal
 whether an account exists.
 """
 
-from uuid import UUID
-
 from backend.application.ports import (
     PasswordHasherPort,
     TokenIssuerPort,
@@ -34,8 +32,8 @@ class LoginUser:
         self._password_hasher = password_hasher
         self._token_issuer = token_issuer
 
-    async def execute(self, *, tenant_id: UUID, email: str, password: str) -> TokenPair:
-        user = self._user_repo.get_by_email(TenantId(tenant_id), email.strip().lower())
+    async def execute(self, *, tenant_ref: str, email: str, password: str) -> TokenPair:
+        user = self._user_repo.get_by_email(TenantId.resolve(tenant_ref), email.strip().lower())
         if user is None or not user.is_active:
             self._password_hasher.verify(password, _DUMMY_HASH)
             raise AuthenticationError("invalid email or password")

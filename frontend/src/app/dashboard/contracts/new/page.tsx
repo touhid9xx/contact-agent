@@ -61,7 +61,7 @@ export default function NewContractPage() {
     formState: { errors },
   } = useForm<IngestFormValues>({
     resolver: zodResolver(ingestSchema),
-    defaultValues: { tenantId: "", contractReference: "", startDate: "", endDate: "" },
+    defaultValues: { tenantRef: "", contractReference: "", startDate: "", endDate: "" },
   });
 
   const onIngest = (values: IngestFormValues) => {
@@ -157,17 +157,17 @@ export default function NewContractPage() {
         <CardContent>
           <form onSubmit={handleSubmit(onIngest)} noValidate className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="ingest-tenant">Tenant ID</Label>
+              <Label htmlFor="ingest-tenant">Tenant ID or organization name</Label>
               <Input
                 id="ingest-tenant"
                 data-testid="contracts-ingest-tenant"
-                placeholder="11111111-1111-1111-1111-111111111111"
-                aria-invalid={Boolean(errors.tenantId)}
-                {...register("tenantId")}
+                placeholder="noxbd"
+                aria-invalid={Boolean(errors.tenantRef)}
+                {...register("tenantRef")}
               />
-              {errors.tenantId ? (
+              {errors.tenantRef ? (
                 <p role="alert" className="text-sm text-destructive">
-                  {errors.tenantId.message}
+                  {errors.tenantRef.message}
                 </p>
               ) : null}
             </div>

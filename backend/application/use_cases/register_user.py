@@ -1,7 +1,7 @@
 """Register a user (always role=viewer; admin promotion is out of B2 scope)."""
 
 from datetime import UTC, datetime
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from backend.application.ports import PasswordHasherPort, UserRepositoryPort
 from backend.domain.entities import User
@@ -14,9 +14,9 @@ class RegisterUser:
         self._user_repo = user_repo
         self._password_hasher = password_hasher
 
-    async def execute(self, *, tenant_id: UUID, email: str, password: str) -> User:
+    async def execute(self, *, tenant_ref: str, email: str, password: str) -> User:
         normalized_email = email.strip().lower()
-        tenant = TenantId(tenant_id)
+        tenant = TenantId.resolve(tenant_ref)
         if self._user_repo.get_by_email(tenant, normalized_email) is not None:
             raise ConflictError("email already registered for this tenant")
         user = User(

@@ -20,7 +20,7 @@ export default function RegisterPage() {
     formState: { errors },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { tenantId: "", email: "", password: "" },
+    defaultValues: { tenantRef: "", email: "", password: "" },
   });
 
   const onSubmit = async (values: RegisterFormValues) => {
@@ -40,18 +40,18 @@ export default function RegisterPage() {
       <CardContent>
         <form data-testid="register-form" onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="register-tenant">Tenant ID</Label>
+            <Label htmlFor="register-tenant">Tenant ID or organization name</Label>
             <Input
               id="register-tenant"
               data-testid="register-tenant"
-              placeholder="11111111-1111-1111-1111-111111111111"
+              placeholder="noxbd"
               autoComplete="organization"
-              aria-invalid={Boolean(errors.tenantId)}
-              {...register("tenantId")}
+              aria-invalid={Boolean(errors.tenantRef)}
+              {...register("tenantRef")}
             />
-            {errors.tenantId ? (
+            {errors.tenantRef ? (
               <p role="alert" className="text-sm text-destructive">
-                {errors.tenantId.message}
+                {errors.tenantRef.message}
               </p>
             ) : null}
           </div>

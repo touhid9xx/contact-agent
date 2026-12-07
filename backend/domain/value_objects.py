@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
-from uuid import UUID
+from uuid import NAMESPACE_DNS, UUID, uuid5
 
 
 @dataclass(frozen=True, slots=True)
@@ -13,6 +13,20 @@ class TenantId:
 
     def __str__(self) -> str:
         return str(self.value)
+
+    @classmethod
+    def resolve(cls, value: str) -> "TenantId":
+        """Accept a UUID string OR an organization name.
+
+        Names map deterministically via uuid5(NAMESPACE_DNS, name) — the same
+        derivation the dev seed uses — so login with tenant_id="noxbd" lands
+        on the seeded tenant without a schema change.
+        """
+        text = value.strip()
+        try:
+            return cls(UUID(text))
+        except ValueError:
+            return cls(uuid5(NAMESPACE_DNS, text))
 
 
 class Role(StrEnum):
