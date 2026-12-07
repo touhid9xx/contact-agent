@@ -108,6 +108,38 @@ test.beforeEach(async ({ page }) => {
       body: JSON.stringify(found),
     });
   });
+  await page.route("**/api/v1/extraction/fields*", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([
+        {
+          id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          contract_id: CONTRACTS[0]["id"],
+          field_name: "email",
+          value: "ada@example.com",
+          confidence: 0.95,
+          method: "regex",
+          source_span: "ada@example.com",
+          needs_review: false,
+          version: 1,
+          created_at: "2026-11-02T00:00:00Z",
+        },
+        {
+          id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          contract_id: CONTRACTS[0]["id"],
+          field_name: "address",
+          value: "12 Analytical Engine Way, London",
+          confidence: 0.65,
+          method: "regex",
+          source_span: "12 Analytical Engine Way, London",
+          needs_review: true,
+          version: 1,
+          created_at: "2026-11-02T00:00:00Z",
+        },
+      ]),
+    }),
+  );
 });
 
 test("live list renders rows and opens the detail skeleton", async ({ page }) => {
@@ -119,7 +151,7 @@ test("live list renders rows and opens the detail skeleton", async ({ page }) =>
   await page.getByTestId("contracts-row").first().locator("a").click();
   await expect(page).toHaveURL(/\/dashboard\/contracts\/[0-9a-f-]{36}$/);
   await expect(page.getByTestId("contracts-detail")).toBeVisible();
-  await expect(page.getByTestId("contracts-detail-skeleton")).toBeVisible();
+  await expect(page.getByTestId("field-card")).toHaveCount(2);
 });
 
 test("live list status filter hits the api and toggles the empty state", async ({ page }) => {
