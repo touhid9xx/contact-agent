@@ -31,6 +31,10 @@ def make_celery_app(settings: Settings) -> Celery:
             "task": "contract_agent.scan_escalations",
             "schedule": crontab(minute=0),
         },
+        "retention-daily": {
+            "task": "contract_agent.run_retention",
+            "schedule": crontab(hour=4, minute=0),
+        },
     }
 
     @app.task(name="contract_agent.scan_escalations")  # type: ignore[misc]  # celery has no stubs
@@ -62,6 +66,39 @@ def make_celery_app(settings: Settings) -> Celery:
 
         result = asyncio.run(_run())
         logger.info("escalation_scan_complete", **result)
+        return result
+
+    @app.task(name="contract_agent.run_retention")  # type: ignore[misc]  # celery has no stubs
+    def retention_task() -> dict[str, int | bool]:
+        from backend.application.use_cases.gdpr import RunRetention
+        from backend.composition.container import build_container
+
+        async def _run() -> dict[str, int | bool]:
+            container = build_container(settings)
+            try:
+                runner = RunRetention(
+                    contract_repo=container.contract_repo,
+                    notification_repo=container.notification_repo,
+                    audit_repo=container.audit_repo,
+                )
+                report = await runner.execute(
+                    today=date.today(),
+                    contract_days=settings.gdpr_retention_contract_days,
+                    notification_days=settings.gdpr_retention_notification_days,
+                    audit_days=settings.gdpr_retention_audit_days,
+                    dry_run=False,
+                )
+                return {
+                    "contracts_purged": report.contracts_purged,
+                    "notifications_purged": report.notifications_purged,
+                    "audit_purged": report.audit_purged,
+                    "dry_run": report.dry_run,
+                }
+            finally:
+                await container.dispose()
+
+        result = asyncio.run(_run())
+        logger.info("retention_complete", **result)
         return result
 
     return app

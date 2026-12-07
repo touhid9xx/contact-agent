@@ -27,6 +27,7 @@ from backend.application.ports import (
     EventBusPort,
     FieldRepositoryPort,
     LlmPort,
+    MlflowPort,
     NotificationRepositoryPort,
     PasswordHasherPort,
     PdfStoragePort,
@@ -41,9 +42,11 @@ from backend.application.ports import (
     VoiceRepositoryPort,
 )
 from backend.application.use_cases.approve_extraction import ApproveExtraction, ClaimContract
+from backend.application.use_cases.dashboard_kpis import GetDashboardKpis
 from backend.application.use_cases.decide_notification_channel import DecideNotificationChannel
 from backend.application.use_cases.dispatch_notification import DispatchNotification
 from backend.application.use_cases.extract_fields import ExtractFields
+from backend.application.use_cases.gdpr import EraseContract, ExportContractData, RunRetention
 from backend.application.use_cases.ingest_contract import IngestContract
 from backend.application.use_cases.login_user import LoginUser
 from backend.application.use_cases.logout_user import LogoutUser
@@ -412,6 +415,7 @@ def get_agent_decider(
         prompt_ab_split=container.settings.prompt_ab_split,
         llm_model=container.settings.llm_model,
         llm_base_url=container.settings.llm_base_url,
+        mlflow=container.mlflow,
     )
 
 
@@ -465,4 +469,67 @@ def get_voice_caller(
         metrics=container.metrics,
         window_start_hour=container.settings.voice_window_start_hour,
         window_end_hour=container.settings.voice_window_end_hour,
+    )
+
+
+def get_mlflow_port(request: Request) -> MlflowPort:
+    return get_container(request).mlflow
+
+
+def get_dashboard_kpis(
+    contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    notification_repo: Annotated[NotificationRepositoryPort, Depends(get_notification_repository)],
+    escalation_repo: Annotated[EscalationRepositoryPort, Depends(get_escalation_repository)],
+    decision_repo: Annotated[DecisionRepositoryPort, Depends(get_decision_repository)],
+    voice_repo: Annotated[VoiceRepositoryPort, Depends(get_voice_repository)],
+    field_repo: Annotated[FieldRepositoryPort, Depends(get_field_repository)],
+) -> GetDashboardKpis:
+    return GetDashboardKpis(
+        contract_repo=contract_repo,
+        notification_repo=notification_repo,
+        escalation_repo=escalation_repo,
+        decision_repo=decision_repo,
+        voice_repo=voice_repo,
+        field_repo=field_repo,
+    )
+
+
+def get_export_contract_data(
+    contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    field_repo: Annotated[FieldRepositoryPort, Depends(get_field_repository)],
+    consent_repo: Annotated[ConsentRepositoryPort, Depends(get_consent_repository)],
+    notification_repo: Annotated[NotificationRepositoryPort, Depends(get_notification_repository)],
+    response_repo: Annotated[ResponseRepositoryPort, Depends(get_response_repository)],
+    decision_repo: Annotated[DecisionRepositoryPort, Depends(get_decision_repository)],
+    escalation_repo: Annotated[EscalationRepositoryPort, Depends(get_escalation_repository)],
+    voice_repo: Annotated[VoiceRepositoryPort, Depends(get_voice_repository)],
+) -> ExportContractData:
+    return ExportContractData(
+        contract_repo=contract_repo,
+        field_repo=field_repo,
+        consent_repo=consent_repo,
+        notification_repo=notification_repo,
+        response_repo=response_repo,
+        decision_repo=decision_repo,
+        escalation_repo=escalation_repo,
+        voice_repo=voice_repo,
+    )
+
+
+def get_erase_contract(
+    contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    audit_repo: Annotated[AuditRepositoryPort, Depends(get_audit_repository)],
+) -> EraseContract:
+    return EraseContract(contract_repo=contract_repo, audit_repo=audit_repo)
+
+
+def get_retention_runner(
+    contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    notification_repo: Annotated[NotificationRepositoryPort, Depends(get_notification_repository)],
+    audit_repo: Annotated[AuditRepositoryPort, Depends(get_audit_repository)],
+) -> RunRetention:
+    return RunRetention(
+        contract_repo=contract_repo,
+        notification_repo=notification_repo,
+        audit_repo=audit_repo,
     )

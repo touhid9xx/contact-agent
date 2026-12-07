@@ -116,6 +116,9 @@ class FakeVoiceRepo:
     def list_by_contract(self, contract_id: UUID) -> list[VoiceCall]:
         return [c for c in self.created if c.contract_id == contract_id]
 
+    def list_by_tenant(self, tenant_id: TenantId, *, limit: int = 100) -> list[VoiceCall]:
+        return list(self.created)[:limit]
+
 
 class FakeAudit:
     def __init__(self) -> None:
@@ -132,6 +135,9 @@ class FakeAudit:
 
     def list_by_entity(self, entity: str, entity_id: UUID) -> list[Any]:
         return [e for e in self.entries if e.entity == entity and e.entity_id == entity_id]
+
+    def delete_older_than(self, cutoff: datetime, *, dry_run: bool = False) -> int:
+        return 0
 
 
 class FakeBus:
@@ -201,6 +207,12 @@ class FakeDnc:
 
     def is_blocked(self, recipient: str) -> bool:
         return self._blocked
+
+    def list_blocked(self) -> list[str]:
+        return []
+
+    def add(self, recipient: str) -> None:
+        self._blocked = True
 
 
 def _stack(

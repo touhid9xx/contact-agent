@@ -209,3 +209,37 @@ class SqlAlchemyNotificationRepository:
         except StaleDataError as exc:
             raise ConflictError("notification was modified concurrently; reload and retry") from exc
         return replace(notification, version=new_version)
+
+    def count_by_channel(self, tenant_id: TenantId, channel: Channel) -> int:
+        with self._session_factory() as session:
+            total = session.scalar(
+                select(func.count())
+                .select_from(NotificationModel)
+                .join(ContractModel, ContractModel.id == NotificationModel.contract_id)
+                .where(
+                    ContractModel.tenant_id == tenant_id.value,
+                    NotificationModel.channel == channel.value,
+                )
+            )
+        return int(total or 0)
+
+    def delete_older_than(self, cutoff: date, *, dry_run: bool = False) -> int:
+        """Retention purge: scheduled_date strictly before cutoff."""
+        from sqlalchemy import delete as sql_delete
+
+        with self._session_factory() as session:
+            count = int(
+                session.scalar(
+                    select(func.count())
+                    .select_from(NotificationModel)
+                    .where(NotificationModel.scheduled_date < cutoff)
+                )
+                or 0
+            )
+            if dry_run or count == 0:
+                return count
+            session.execute(
+                sql_delete(NotificationModel).where(NotificationModel.scheduled_date < cutoff)
+            )
+            session.commit()
+        return count

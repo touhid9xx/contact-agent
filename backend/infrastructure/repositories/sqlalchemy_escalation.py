@@ -79,6 +79,15 @@ class SqlAlchemyEscalationRepository:
             )
         return _to_entity(model) if model is not None else None
 
+    def list_by_contract(self, contract_id: UUID) -> list[Escalation]:
+        with self._session_factory() as session:
+            models = session.scalars(
+                select(EscalationModel)
+                .where(EscalationModel.contract_id == contract_id)
+                .order_by(EscalationModel.triggered_at.desc())
+            ).all()
+        return [_to_entity(model) for model in models]
+
     def list_by_tenant(
         self,
         tenant_id: TenantId,

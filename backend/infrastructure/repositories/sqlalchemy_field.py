@@ -13,8 +13,9 @@ from sqlalchemy.types import Uuid
 from backend.core.encryption import EncryptedString
 from backend.domain.entities import ExtractedField
 from backend.domain.exceptions import ConflictError, ResourceNotFoundError
-from backend.domain.value_objects import ExtractionMethod, FieldName
+from backend.domain.value_objects import ExtractionMethod, FieldName, TenantId
 from backend.infrastructure.repositories.base import Base, as_utc
+from backend.infrastructure.repositories.sqlalchemy_contract import ContractModel
 
 
 class ExtractedFieldModel(Base):
@@ -110,3 +111,16 @@ class SqlAlchemyFieldRepository:
         except StaleDataError as exc:
             raise ConflictError("field was modified concurrently; reload and retry") from exc
         return replace(field, version=new_version)
+
+    def count_needs_review_by_tenant(self, tenant_id: TenantId) -> int:
+        with self._session_factory() as session:
+            total = session.scalar(
+                select(func.count())
+                .select_from(ExtractedFieldModel)
+                .join(ContractModel, ContractModel.id == ExtractedFieldModel.contract_id)
+                .where(
+                    ContractModel.tenant_id == tenant_id.value,
+                    ExtractedFieldModel.needs_review.is_(True),
+                )
+            )
+        return int(total or 0)

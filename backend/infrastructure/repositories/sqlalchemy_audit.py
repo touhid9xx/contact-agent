@@ -92,3 +92,22 @@ class SqlAlchemyAuditRepository:
                 .order_by(AuditLogModel.timestamp.asc())
             ).all()
         return [_to_entity(model) for model in models]
+
+    def delete_older_than(self, cutoff: datetime, *, dry_run: bool = False) -> int:
+        """Retention purge: timestamp strictly before cutoff."""
+        from sqlalchemy import delete as sql_delete
+
+        with self._session_factory() as session:
+            count = int(
+                session.scalar(
+                    select(func.count())
+                    .select_from(AuditLogModel)
+                    .where(AuditLogModel.timestamp < cutoff)
+                )
+                or 0
+            )
+            if dry_run or count == 0:
+                return count
+            session.execute(sql_delete(AuditLogModel).where(AuditLogModel.timestamp < cutoff))
+            session.commit()
+        return count

@@ -97,6 +97,9 @@ class FakeAudit:
     def list_by_entity(self, entity: str, entity_id: UUID) -> list[Any]:
         return [e for e in self.entries if e.entity == entity and e.entity_id == entity_id]
 
+    def delete_older_than(self, cutoff: Any, *, dry_run: bool = False) -> int:
+        return 0
+
 
 class FakeBus:
     def __init__(self) -> None:
@@ -140,12 +143,26 @@ class FakeLlm:
         )
 
 
+class FakeMlflow:
+    def __init__(self, run_id: str = "run-xyz", *, error: Exception | None = None) -> None:
+        self._run_id = run_id
+        self._error = error
+        self.logged: list[AgentDecision] = []
+
+    def log_decision(self, decision: AgentDecision) -> str:
+        self.logged.append(decision)
+        if self._error is not None:
+            raise self._error
+        return self._run_id
+
+
 def _stack(
     *,
     contract: Contract,
     consents: list[CustomerConsent],
     llm: FakeLlm,
     ab_split: float = 0.0,
+    mlflow: FakeMlflow | None = None,
 ) -> tuple[DecideNotificationChannel, FakeDecisions, FakeAudit, FakeBus, FakeMetrics]:
     decisions = FakeDecisions()
     audit = FakeAudit()
@@ -163,6 +180,7 @@ def _stack(
         prompt_ab_split=ab_split,
         llm_model="configured-model",
         llm_base_url="https://configured.example.test/v1",
+        mlflow=mlflow,
     )
     return decider, decisions, audit, bus, metrics
 
@@ -362,3 +380,41 @@ async def test_unknown_contract_raises_not_found() -> None:
             request_id="req-9",
             today=TODAY,
         )
+
+
+@pytest.mark.asyncio
+async def test_mlflow_run_id_recorded_and_failure_is_soft() -> None:
+    contract = _contract(uuid4())
+    consents = [_consent(contract.id, Channel.EMAIL)]
+
+    mlflow = FakeMlflow("run-abc")
+    decider, decisions, _a, _b, _m = _stack(
+        contract=contract, consents=consents, llm=FakeLlm(text=_reply("email")), mlflow=mlflow
+    )
+    decision = await decider.execute(
+        tenant_id=TENANT.value,
+        contract_id=contract.id,
+        template="T-14",
+        actor="op@example.com",
+        request_id="req-10",
+        today=TODAY,
+    )
+    assert decision.mlflow_run_id == "run-abc"
+    assert decisions.created[0].mlflow_run_id == "run-abc"
+    assert len(mlflow.logged) == 1
+
+    decider2, _d2, _a2, _b2, _m2 = _stack(
+        contract=contract,
+        consents=consents,
+        llm=FakeLlm(text=_reply("email")),
+        mlflow=FakeMlflow(error=RuntimeError("mlflow down")),
+    )
+    decision2 = await decider2.execute(
+        tenant_id=TENANT.value,
+        contract_id=contract.id,
+        template="T-14",
+        actor="op@example.com",
+        request_id="req-11",
+        today=TODAY,
+    )
+    assert decision2.mlflow_run_id == ""

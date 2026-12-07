@@ -72,6 +72,9 @@ class FakeContractRepo:
         self.updated.append(self._contract)
         return self._contract
 
+    def delete(self, contract_id: UUID) -> bool:
+        return contract_id == self._contract.id
+
 
 class FakeFieldRepo:
     def __init__(self) -> None:
@@ -90,6 +93,9 @@ class FakeFieldRepo:
     def update(self, field: ExtractedField) -> ExtractedField:
         self.created = [field if f.id == field.id else f for f in self.created]
         return field
+
+    def count_needs_review_by_tenant(self, tenant_id: TenantId) -> int:
+        return sum(1 for f in self.created if f.needs_review)
 
 
 class FakeEventBus:

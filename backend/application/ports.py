@@ -131,6 +131,10 @@ class ContractRepositoryPort(Protocol):
 
     def update(self, contract: Contract) -> Contract: ...
 
+    def delete(self, contract_id: UUID) -> bool:
+        """Hard-erase the contract and all child rows (GDPR erasure/retention)."""
+        ...
+
 
 class FieldRepositoryPort(Protocol):
     def create(self, field: ExtractedField) -> ExtractedField: ...
@@ -140,6 +144,8 @@ class FieldRepositoryPort(Protocol):
     def list_by_contract(self, contract_id: UUID) -> list[ExtractedField]: ...
 
     def update(self, field: ExtractedField) -> ExtractedField: ...
+
+    def count_needs_review_by_tenant(self, tenant_id: TenantId) -> int: ...
 
 
 class NotificationRepositoryPort(Protocol):
@@ -169,6 +175,12 @@ class NotificationRepositoryPort(Protocol):
     ) -> int: ...
 
     def daily_counts(self, tenant_id: TenantId, *, since: date) -> list[tuple[date, str, int]]: ...
+
+    def count_by_channel(self, tenant_id: TenantId, channel: Channel) -> int: ...
+
+    def delete_older_than(self, cutoff: date, *, dry_run: bool = False) -> int:
+        """System-wide retention purge by scheduled_date (count when dry_run)."""
+        ...
 
     def list_by_status(
         self, status: NotificationStatus, *, limit: int = 100, offset: int = 0
@@ -212,6 +224,10 @@ class AuditRepositoryPort(Protocol):
 
     def list_by_entity(self, entity: str, entity_id: UUID) -> list[AuditLog]: ...
 
+    def delete_older_than(self, cutoff: datetime, *, dry_run: bool = False) -> int:
+        """Retention purge by timestamp (count when dry_run)."""
+        ...
+
 
 class VoiceRepositoryPort(Protocol):
     def create(self, call: VoiceCall) -> VoiceCall: ...
@@ -219,6 +235,8 @@ class VoiceRepositoryPort(Protocol):
     def get_by_call_id(self, call_id: str) -> VoiceCall | None: ...
 
     def list_by_contract(self, contract_id: UUID) -> list[VoiceCall]: ...
+
+    def list_by_tenant(self, tenant_id: TenantId, *, limit: int = 100) -> list[VoiceCall]: ...
 
 
 class CachePort(Protocol):
@@ -282,6 +300,8 @@ class EscalationRepositoryPort(Protocol):
     def get_by_id(self, escalation_id: UUID) -> Escalation | None: ...
 
     def get_open(self, contract_id: UUID) -> Escalation | None: ...
+
+    def list_by_contract(self, contract_id: UUID) -> list[Escalation]: ...
 
     def list_by_tenant(
         self,
@@ -349,6 +369,16 @@ class DncPort(Protocol):
     """Do-not-call registry check (TCPA)."""
 
     def is_blocked(self, recipient: str) -> bool: ...
+
+    def list_blocked(self) -> list[str]: ...
+
+    def add(self, recipient: str) -> None: ...
+
+
+class MlflowPort(Protocol):
+    """Experiment tracking for agent decisions (fail-soft: "" when down)."""
+
+    def log_decision(self, decision: AgentDecision) -> str: ...
 
 
 @dataclass(frozen=True, slots=True)

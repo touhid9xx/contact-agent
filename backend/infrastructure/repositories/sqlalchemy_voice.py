@@ -14,8 +14,9 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 from sqlalchemy.types import Uuid
 
 from backend.domain.entities import VoiceCall
-from backend.domain.value_objects import AmdResult
+from backend.domain.value_objects import AmdResult, TenantId
 from backend.infrastructure.repositories.base import Base, as_utc
+from backend.infrastructure.repositories.sqlalchemy_contract import ContractModel
 
 
 class VoiceCallModel(Base):
@@ -85,5 +86,16 @@ class SqlAlchemyVoiceRepository:
                 select(VoiceCallModel)
                 .where(VoiceCallModel.contract_id == contract_id)
                 .order_by(VoiceCallModel.created_at.desc())
+            ).all()
+        return [_to_entity(model) for model in models]
+
+    def list_by_tenant(self, tenant_id: TenantId, *, limit: int = 100) -> list[VoiceCall]:
+        with self._session_factory() as session:
+            models = session.scalars(
+                select(VoiceCallModel)
+                .join(ContractModel, ContractModel.id == VoiceCallModel.contract_id)
+                .where(ContractModel.tenant_id == tenant_id.value)
+                .order_by(VoiceCallModel.created_at.desc())
+                .limit(limit)
             ).all()
         return [_to_entity(model) for model in models]

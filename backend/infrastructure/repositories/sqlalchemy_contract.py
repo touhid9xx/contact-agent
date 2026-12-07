@@ -185,3 +185,40 @@ class SqlAlchemyContractRepository:
         except StaleDataError as exc:
             raise ConflictError("contract was modified concurrently; reload and retry") from exc
         return replace(contract, version=new_version)
+
+    def delete(self, contract_id: UUID) -> bool:
+        """Hard-erase contract + children in one transaction (GDPR/retention).
+
+        Child models are imported lazily: several sibling repositories
+        import ContractModel from this module, so module-level imports
+        here would cycle.
+        """
+        from sqlalchemy import delete as sql_delete
+
+        from backend.infrastructure.repositories.sqlalchemy_consent import CustomerConsentModel
+        from backend.infrastructure.repositories.sqlalchemy_decision import AgentDecisionModel
+        from backend.infrastructure.repositories.sqlalchemy_escalation import EscalationModel
+        from backend.infrastructure.repositories.sqlalchemy_field import ExtractedFieldModel
+        from backend.infrastructure.repositories.sqlalchemy_notification import (
+            NotificationModel,
+        )
+        from backend.infrastructure.repositories.sqlalchemy_response import CustomerResponseModel
+        from backend.infrastructure.repositories.sqlalchemy_voice import VoiceCallModel
+
+        with self._session_factory() as session:
+            exists = session.get(ContractModel, contract_id) is not None
+            if not exists:
+                return False
+            for model in (
+                ExtractedFieldModel,
+                NotificationModel,
+                CustomerResponseModel,
+                CustomerConsentModel,
+                AgentDecisionModel,
+                EscalationModel,
+                VoiceCallModel,
+            ):
+                session.execute(sql_delete(model).where(model.contract_id == contract_id))
+            session.execute(sql_delete(ContractModel).where(ContractModel.id == contract_id))
+            session.commit()
+        return True

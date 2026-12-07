@@ -10,6 +10,7 @@ Every decision audits and emits agent.decision.
 """
 
 import json
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -22,6 +23,7 @@ from backend.application.ports import (
     EventBusPort,
     LlmPort,
     MetricsPort,
+    MlflowPort,
     ResponseRepositoryPort,
 )
 from backend.application.prompts import build_user_message, select_prompt_variant
@@ -72,6 +74,7 @@ class DecideNotificationChannel:
         prompt_ab_split: float = 0.0,
         llm_model: str = "",
         llm_base_url: str = "",
+        mlflow: MlflowPort | None = None,
     ) -> None:
         self._contract_repo = contract_repo
         self._consent_repo = consent_repo
@@ -84,6 +87,7 @@ class DecideNotificationChannel:
         self._prompt_ab_split = prompt_ab_split
         self._llm_model = llm_model
         self._llm_base_url = llm_base_url
+        self._mlflow = mlflow
 
     async def execute(
         self,
@@ -169,6 +173,13 @@ class DecideNotificationChannel:
             mlflow_run_id="",
             created_at=now,
         )
+        if self._mlflow is not None:
+            try:
+                run_id = self._mlflow.log_decision(decision)
+            except Exception:  # tracking is observability only — never block
+                run_id = ""
+            if run_id:
+                decision = replace(decision, mlflow_run_id=run_id)
         self._decision_repo.create(decision)
         self._metrics.record_agent_decision(outcome)
         self._audit_repo.create(

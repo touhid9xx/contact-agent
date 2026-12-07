@@ -30,6 +30,7 @@ from backend.application.ports import (
     FieldRepositoryPort,
     LlmPort,
     MetricsPort,
+    MlflowPort,
     NotificationRepositoryPort,
     PasswordHasherPort,
     PdfStoragePort,
@@ -64,6 +65,7 @@ from backend.infrastructure.external.dnc_csv import CsvDncChecker
 from backend.infrastructure.external.jwt_token_issuer import JwtTokenIssuer
 from backend.infrastructure.external.kafka_producer import ConfluentKafkaProducer
 from backend.infrastructure.external.llm_adapters import build_llm_adapter
+from backend.infrastructure.external.mlflow_tracker import HttpMlflowTracker
 from backend.infrastructure.external.prometheus_collectors import PrometheusMetrics
 from backend.infrastructure.external.redis_refresh_blacklist import RedisRefreshBlacklist
 from backend.infrastructure.external.template_loader import FileTemplateRenderer
@@ -133,6 +135,7 @@ class Container:
     tts: TtsPort
     voice_port: VoiceCallPort
     dnc: DncPort
+    mlflow: MlflowPort
 
     async def dispose(self) -> None:
         """Shutdown: close Redis clients + engine pool (later stages add Kafka/Celery/LLM)."""
@@ -201,4 +204,5 @@ def build_container(settings: Settings) -> Container:
         tts=StubTtsAdapter() if settings.voice_mock else GttsTtsAdapter(),
         voice_port=PyVoipVoiceChannel(mock=settings.voice_mock),
         dnc=CsvDncChecker(settings.dnc_csv_path),
+        mlflow=HttpMlflowTracker(base_url=settings.mlflow_tracking_uri),
     )

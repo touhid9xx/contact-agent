@@ -28,6 +28,20 @@ class CsvDncChecker:
     def is_blocked(self, recipient: str) -> bool:
         return _key(recipient) in self._load()
 
+    def list_blocked(self) -> list[str]:
+        return sorted(self._load())
+
+    def add(self, recipient: str) -> None:
+        """Append a number to the registry file (creates it with header)."""
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        needs_header = not self._path.exists()
+        with self._path.open("a", newline="", encoding="utf-8") as handle:
+            writer = csv.writer(handle)
+            if needs_header:
+                writer.writerow(["phone"])
+            writer.writerow([recipient.strip()])
+        self._cache = None
+
     def _load(self) -> set[str]:
         if self._cache is not None:
             return self._cache

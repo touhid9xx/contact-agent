@@ -136,6 +136,12 @@ class FakeNotificationRepo:
         self._notification = replace(notification, version=notification.version + 1)
         return self._notification
 
+    def count_by_channel(self, tenant_id: TenantId, channel: Channel) -> int:
+        return 1 if self._notification.channel is channel else 0
+
+    def delete_older_than(self, cutoff: date, *, dry_run: bool = False) -> int:
+        return 0
+
 
 class FakeContractRepo:
     def __init__(self, contract: Contract) -> None:
@@ -187,6 +193,9 @@ class FakeContractRepo:
         self._contract = contract
         return contract
 
+    def delete(self, contract_id: UUID) -> bool:
+        return contract_id == self._contract.id
+
 
 class FakeFieldRepo:
     def __init__(self, fields: list[ExtractedField]) -> None:
@@ -205,6 +214,9 @@ class FakeFieldRepo:
     def update(self, field: ExtractedField) -> ExtractedField:
         self._fields = [field if f.id == field.id else f for f in self._fields]
         return field
+
+    def count_needs_review_by_tenant(self, tenant_id: TenantId) -> int:
+        return sum(1 for f in self._fields if f.needs_review)
 
 
 class FakeConsentRepo:

@@ -56,6 +56,12 @@ class FakeNotifications:
         matched = [n for n in self._notifications if n.status is status]
         return matched[offset : offset + limit]
 
+    def count_by_channel(self, tenant_id: TenantId, channel: Channel) -> int:
+        return sum(1 for n in self._notifications if n.channel is channel)
+
+    def delete_older_than(self, cutoff: Any, *, dry_run: bool = False) -> int:
+        return 0
+
 
 class FakeResponses:
     def __init__(self, responses: list[CustomerResponse]) -> None:
@@ -105,6 +111,9 @@ class FakeEscalations:
         self.created = [escalation if e.id == escalation.id else e for e in self.created]
         return escalation
 
+    def list_by_contract(self, contract_id: UUID) -> list[Escalation]:
+        return [e for e in self.created if e.contract_id == contract_id]
+
 
 class FakeAudit:
     def __init__(self) -> None:
@@ -121,6 +130,9 @@ class FakeAudit:
 
     def list_by_entity(self, entity: str, entity_id: UUID) -> list[Any]:
         return [e for e in self.entries if e.entity == entity and e.entity_id == entity_id]
+
+    def delete_older_than(self, cutoff: Any, *, dry_run: bool = False) -> int:
+        return 0
 
 
 class FakeBus:
