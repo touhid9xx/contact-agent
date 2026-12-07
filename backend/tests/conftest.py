@@ -32,6 +32,7 @@ def test_settings() -> Settings:
         _env_file=None,  # type: ignore[call-arg]  # pydantic-settings init kwarg, untyped upstream
         llm_adapter="fake",
         opencode_api_token=SecretStr("test-token-not-used"),
+        kafka_consumer_enabled=False,
     )
 
 

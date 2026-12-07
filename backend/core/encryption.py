@@ -8,8 +8,11 @@ models; using it without a key raises instead of silently storing plaintext.
 import os
 
 from cryptography.fernet import Fernet, InvalidToken
+from pydantic import SecretStr
 from sqlalchemy.engine import Dialect
 from sqlalchemy.types import String, TypeDecorator
+
+from backend.core.config import Settings
 
 
 def generate_fernet_key() -> str:
@@ -33,10 +36,14 @@ class EncryptedString(TypeDecorator[str]):
         self._key = key
 
     def _fernet(self) -> Fernet:
-        # Explicit key wins; otherwise resolve ENCRYPTION_KEY from the process
-        # env at bind time (Settings reads the same var) so declarative models
-        # can be defined at import time without settings.
-        return get_fernet(self._key or os.environ.get("ENCRYPTION_KEY", ""))
+        # Explicit key wins; then process env; then Settings (which also reads
+        # the repo .env file — process env alone misses .env-only config, the
+        # B5 live-gate bug). LLM fields are forced harmless here because only
+        # encryption_key is consulted.
+        key = self._key or os.environ.get("ENCRYPTION_KEY", "")
+        if not key:
+            key = Settings(llm_adapter="fake", opencode_api_token=SecretStr("")).encryption_key
+        return get_fernet(key)
 
     def process_bind_param(self, value: str | None, dialect: Dialect) -> str | None:
         if value is None:

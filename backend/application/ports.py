@@ -21,7 +21,14 @@ from backend.domain.entities import (
     User,
     VoiceCall,
 )
-from backend.domain.value_objects import Channel, ContractStatus, Role, TenantId
+from backend.domain.value_objects import (
+    Channel,
+    ContractStatus,
+    ExtractionMethod,
+    FieldName,
+    Role,
+    TenantId,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,3 +210,22 @@ class VirusScanPort(Protocol):
     def scan(self, content: bytes) -> bool:
         """True = clean, False = infected."""
         ...
+
+
+@dataclass(frozen=True, slots=True)
+class RawFieldCandidate:
+    """One extractor's guess for a field, before confidence aggregation."""
+
+    field_name: FieldName
+    value: str
+    confidence: float
+    method: ExtractionMethod
+    source_span: str
+
+
+class ExtractionPort(Protocol):
+    def extract(self, *, contract_id: UUID, pdf_path: str) -> list[RawFieldCandidate]: ...
+
+
+class MetricsPort(Protocol):
+    def record_extraction(self, confidence: float) -> None: ...

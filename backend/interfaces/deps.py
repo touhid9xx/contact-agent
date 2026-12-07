@@ -15,8 +15,10 @@ from typing import TYPE_CHECKING, Annotated, cast
 from fastapi import Depends, Header, Request
 
 from backend.application.ports import (
+    AuditRepositoryPort,
     ContractRepositoryPort,
     EventBusPort,
+    FieldRepositoryPort,
     PasswordHasherPort,
     PdfStoragePort,
     RefreshBlacklistPort,
@@ -24,11 +26,13 @@ from backend.application.ports import (
     UserRepositoryPort,
     VirusScanPort,
 )
+from backend.application.use_cases.extract_fields import ExtractFields
 from backend.application.use_cases.ingest_contract import IngestContract
 from backend.application.use_cases.login_user import LoginUser
 from backend.application.use_cases.logout_user import LogoutUser
 from backend.application.use_cases.refresh_token import RefreshToken
 from backend.application.use_cases.register_user import RegisterUser
+from backend.application.use_cases.review_field import ReviewField
 from backend.application.use_cases.upload_contract import UploadContract
 from backend.domain.entities import User
 from backend.domain.exceptions import AuthenticationError, PolicyViolationError
@@ -169,3 +173,36 @@ def get_ingest_contract(
     event_bus: Annotated[EventBusPort, Depends(get_event_bus)],
 ) -> IngestContract:
     return IngestContract(contract_repo=contract_repo, event_bus=event_bus)
+
+
+def get_field_repository(request: Request) -> FieldRepositoryPort:
+    return get_container(request).field_repo
+
+
+def get_audit_repository(request: Request) -> AuditRepositoryPort:
+    return get_container(request).audit_repo
+
+
+def get_extract_fields(
+    request: Request,
+    contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    field_repo: Annotated[FieldRepositoryPort, Depends(get_field_repository)],
+    event_bus: Annotated[EventBusPort, Depends(get_event_bus)],
+) -> ExtractFields:
+    container = get_container(request)
+    return ExtractFields(
+        contract_repo=contract_repo,
+        field_repo=field_repo,
+        event_bus=event_bus,
+        extractors=container.extractors,
+        confidence_threshold=container.settings.extract_confidence_threshold,
+        metrics=container.metrics,
+    )
+
+
+def get_review_field(
+    contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    field_repo: Annotated[FieldRepositoryPort, Depends(get_field_repository)],
+    audit_repo: Annotated[AuditRepositoryPort, Depends(get_audit_repository)],
+) -> ReviewField:
+    return ReviewField(contract_repo=contract_repo, field_repo=field_repo, audit_repo=audit_repo)

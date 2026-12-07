@@ -11,10 +11,9 @@ from uuid import UUID, uuid4
 
 from backend.application.ports import ContractRepositoryPort, EventBusPort
 from backend.domain.entities import Contract
+from backend.domain.events import CONTRACT_INGESTED_TOPIC
 from backend.domain.exceptions import ConflictError, EventStreamError
 from backend.domain.value_objects import ContractStatus, TenantId
-
-CONTRACT_INGESTED_TOPIC = "contract.ingested"
 
 
 class IngestContract:

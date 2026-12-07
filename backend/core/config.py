@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     # --- Kafka ---
     kafka_bootstrap_servers: str = "localhost:9092"
     kafka_client_id: str = "contract-agent"
+    kafka_consumer_enabled: bool = True
+    kafka_consumer_group_id: str = "contract-agent-extraction"
 
     # --- MLflow ---
     mlflow_tracking_uri: str = "http://localhost:5000"

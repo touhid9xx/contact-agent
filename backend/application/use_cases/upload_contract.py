@@ -18,10 +18,10 @@ from backend.application.ports import (
     VirusScanPort,
 )
 from backend.domain.entities import Contract
+from backend.domain.events import CONTRACT_INGESTED_TOPIC
 from backend.domain.exceptions import ConflictError, EventStreamError, ValidationError
 from backend.domain.value_objects import ContractStatus, TenantId
 
-CONTRACT_INGESTED_TOPIC = "contract.ingested"
 _PDF_MAGIC = b"%PDF-"
 
 

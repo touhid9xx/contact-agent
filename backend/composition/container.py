@@ -21,7 +21,9 @@ from backend.application.ports import (
     ContractRepositoryPort,
     DecisionRepositoryPort,
     EventBusPort,
+    ExtractionPort,
     FieldRepositoryPort,
+    MetricsPort,
     NotificationRepositoryPort,
     PasswordHasherPort,
     PdfStoragePort,
@@ -34,10 +36,13 @@ from backend.application.ports import (
 )
 from backend.core.config import Settings
 from backend.core.logging import get_logger
+from backend.infrastructure.drivers.ner_extractor_spacy.adapter import SpacyNerExtractor
+from backend.infrastructure.drivers.pdf_extractor_pdfplumber.adapter import PdfPlumberExtractor
 from backend.infrastructure.drivers.pdf_storage_local import LocalPdfStorage
 from backend.infrastructure.external.argon2_password_hasher import Argon2PasswordHasher
 from backend.infrastructure.external.jwt_token_issuer import JwtTokenIssuer
 from backend.infrastructure.external.kafka_producer import ConfluentKafkaProducer
+from backend.infrastructure.external.prometheus_collectors import PrometheusMetrics
 from backend.infrastructure.external.redis_refresh_blacklist import RedisRefreshBlacklist
 from backend.infrastructure.external.virus_scan_stub import StubVirusScanner
 from backend.infrastructure.repositories.redis_cache import RedisCache
@@ -90,6 +95,8 @@ class Container:
     pdf_storage: PdfStoragePort
     event_bus: EventBusPort
     virus_scanner: VirusScanPort
+    extractors: list[ExtractionPort]
+    metrics: MetricsPort
 
     async def dispose(self) -> None:
         """Shutdown: close Redis clients + engine pool (later stages add Kafka/Celery/LLM)."""
@@ -133,4 +140,6 @@ def build_container(settings: Settings) -> Container:
             settings.kafka_bootstrap_servers, settings.kafka_client_id
         ),
         virus_scanner=StubVirusScanner(enabled=not settings.skip_virus_scan),
+        extractors=[PdfPlumberExtractor(), SpacyNerExtractor()],
+        metrics=PrometheusMetrics(),
     )
