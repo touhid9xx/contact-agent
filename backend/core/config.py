@@ -93,6 +93,11 @@ class Settings(BaseSettings):
     gdpr_retention_audit_days: int = 730
     gdpr_retention_notification_days: int = 365
 
+    # --- Uploads / scanning (B4) ---
+    data_dir: str = "./data"
+    skip_virus_scan: bool = True
+    upload_max_bytes: int = 10485760
+
     # --- LLM (OpenCode, OpenAI-compatible; adapter lands in B9) ---
     opencode_api_token: SecretStr = SecretStr("")
     llm_model: str = "deepseek-v4.1-flash-free"

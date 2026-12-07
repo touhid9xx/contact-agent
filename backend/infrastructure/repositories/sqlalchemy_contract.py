@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import date, datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, func, select
@@ -40,6 +41,17 @@ class ContractModel(Base):
     )
 
     __mapper_args__ = {"version_id_col": version}
+
+
+def _list_conditions(
+    tenant_id: TenantId, status: ContractStatus | None, include_deleted: bool
+) -> list[Any]:
+    conditions: list[Any] = [ContractModel.tenant_id == tenant_id.value]
+    if status is not None:
+        conditions.append(ContractModel.status == status.value)
+    elif not include_deleted:
+        conditions.append(ContractModel.status != ContractStatus.DELETED.value)
+    return conditions
 
 
 def _to_entity(model: ContractModel) -> Contract:
@@ -111,10 +123,9 @@ class SqlAlchemyContractRepository:
         status: ContractStatus | None = None,
         limit: int = 100,
         offset: int = 0,
+        include_deleted: bool = False,
     ) -> list[Contract]:
-        conditions = [ContractModel.tenant_id == tenant_id.value]
-        if status is not None:
-            conditions.append(ContractModel.status == status.value)
+        conditions = _list_conditions(tenant_id, status, include_deleted)
         with self._session_factory() as session:
             models = session.scalars(
                 select(ContractModel)
@@ -124,6 +135,20 @@ class SqlAlchemyContractRepository:
                 .offset(offset)
             ).all()
         return [_to_entity(model) for model in models]
+
+    def count_by_tenant(
+        self,
+        tenant_id: TenantId,
+        *,
+        status: ContractStatus | None = None,
+        include_deleted: bool = False,
+    ) -> int:
+        conditions = _list_conditions(tenant_id, status, include_deleted)
+        with self._session_factory() as session:
+            total = session.scalar(
+                select(func.count()).select_from(ContractModel).where(*conditions)
+            )
+        return int(total or 0)
 
     def update(self, contract: Contract) -> Contract:
         try:

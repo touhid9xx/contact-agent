@@ -9,6 +9,7 @@ from backend.core.config import Settings
 from backend.core.logging import configure_logging
 from backend.interfaces.api.v1.routes_auth import limiter as auth_limiter
 from backend.interfaces.api.v1.routes_auth import router as auth_router
+from backend.interfaces.api.v1.routes_contracts import router as contracts_router
 from backend.interfaces.api.v1.routes_health import router as health_router
 from backend.interfaces.errors import register_exception_handlers
 from backend.interfaces.middleware.request_id import RequestIdMiddleware
@@ -34,6 +35,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.state.limiter = auth_limiter
     app.include_router(health_router)
     app.include_router(auth_router, prefix=settings.api_v1_prefix)
+    app.include_router(contracts_router, prefix=settings.api_v1_prefix)
 
     Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 

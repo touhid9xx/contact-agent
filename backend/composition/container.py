@@ -20,20 +20,26 @@ from backend.application.ports import (
     ConsentRepositoryPort,
     ContractRepositoryPort,
     DecisionRepositoryPort,
+    EventBusPort,
     FieldRepositoryPort,
     NotificationRepositoryPort,
     PasswordHasherPort,
+    PdfStoragePort,
     RefreshBlacklistPort,
     ResponseRepositoryPort,
     TokenIssuerPort,
     UserRepositoryPort,
+    VirusScanPort,
     VoiceRepositoryPort,
 )
 from backend.core.config import Settings
 from backend.core.logging import get_logger
+from backend.infrastructure.drivers.pdf_storage_local import LocalPdfStorage
 from backend.infrastructure.external.argon2_password_hasher import Argon2PasswordHasher
 from backend.infrastructure.external.jwt_token_issuer import JwtTokenIssuer
+from backend.infrastructure.external.kafka_producer import ConfluentKafkaProducer
 from backend.infrastructure.external.redis_refresh_blacklist import RedisRefreshBlacklist
+from backend.infrastructure.external.virus_scan_stub import StubVirusScanner
 from backend.infrastructure.repositories.redis_cache import RedisCache
 from backend.infrastructure.repositories.sqlalchemy_audit import SqlAlchemyAuditRepository
 from backend.infrastructure.repositories.sqlalchemy_consent import SqlAlchemyConsentRepository
@@ -81,6 +87,9 @@ class Container:
     voice_repo: VoiceRepositoryPort
     cache: CachePort
     cache_client: Redis
+    pdf_storage: PdfStoragePort
+    event_bus: EventBusPort
+    virus_scanner: VirusScanPort
 
     async def dispose(self) -> None:
         """Shutdown: close Redis clients + engine pool (later stages add Kafka/Celery/LLM)."""
@@ -119,4 +128,9 @@ def build_container(settings: Settings) -> Container:
         voice_repo=SqlAlchemyVoiceRepository(session_factory),
         cache=RedisCache(cache_client),
         cache_client=cache_client,
+        pdf_storage=LocalPdfStorage(settings.data_dir),
+        event_bus=ConfluentKafkaProducer(
+            settings.kafka_bootstrap_servers, settings.kafka_client_id
+        ),
+        virus_scanner=StubVirusScanner(enabled=not settings.skip_virus_scan),
     )

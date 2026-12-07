@@ -15,15 +15,21 @@ from typing import TYPE_CHECKING, Annotated, cast
 from fastapi import Depends, Header, Request
 
 from backend.application.ports import (
+    ContractRepositoryPort,
+    EventBusPort,
     PasswordHasherPort,
+    PdfStoragePort,
     RefreshBlacklistPort,
     TokenIssuerPort,
     UserRepositoryPort,
+    VirusScanPort,
 )
+from backend.application.use_cases.ingest_contract import IngestContract
 from backend.application.use_cases.login_user import LoginUser
 from backend.application.use_cases.logout_user import LogoutUser
 from backend.application.use_cases.refresh_token import RefreshToken
 from backend.application.use_cases.register_user import RegisterUser
+from backend.application.use_cases.upload_contract import UploadContract
 from backend.domain.entities import User
 from backend.domain.exceptions import AuthenticationError, PolicyViolationError
 from backend.domain.value_objects import Role
@@ -124,3 +130,42 @@ def require_roles(*roles: Role) -> Callable[[User], User]:
 
 require_admin = require_roles(Role.ADMIN)
 require_operator = require_roles(Role.ADMIN, Role.OPERATOR)
+
+
+def get_contract_repository(request: Request) -> ContractRepositoryPort:
+    return get_container(request).contract_repo
+
+
+def get_pdf_storage(request: Request) -> PdfStoragePort:
+    return get_container(request).pdf_storage
+
+
+def get_event_bus(request: Request) -> EventBusPort:
+    return get_container(request).event_bus
+
+
+def get_virus_scanner(request: Request) -> VirusScanPort:
+    return get_container(request).virus_scanner
+
+
+def get_upload_contract(
+    request: Request,
+    contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    pdf_storage: Annotated[PdfStoragePort, Depends(get_pdf_storage)],
+    event_bus: Annotated[EventBusPort, Depends(get_event_bus)],
+    virus_scanner: Annotated[VirusScanPort, Depends(get_virus_scanner)],
+) -> UploadContract:
+    return UploadContract(
+        contract_repo=contract_repo,
+        pdf_storage=pdf_storage,
+        event_bus=event_bus,
+        virus_scanner=virus_scanner,
+        max_bytes=get_container(request).settings.upload_max_bytes,
+    )
+
+
+def get_ingest_contract(
+    contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    event_bus: Annotated[EventBusPort, Depends(get_event_bus)],
+) -> IngestContract:
+    return IngestContract(contract_repo=contract_repo, event_bus=event_bus)

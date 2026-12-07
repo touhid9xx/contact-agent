@@ -7,7 +7,7 @@ cross these boundaries — adapters translate them to domain exceptions.
 
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 from backend.domain.entities import (
@@ -97,7 +97,16 @@ class ContractRepositoryPort(Protocol):
         status: ContractStatus | None = None,
         limit: int = 100,
         offset: int = 0,
+        include_deleted: bool = False,
     ) -> list[Contract]: ...
+
+    def count_by_tenant(
+        self,
+        tenant_id: TenantId,
+        *,
+        status: ContractStatus | None = None,
+        include_deleted: bool = False,
+    ) -> int: ...
 
     def update(self, contract: Contract) -> Contract: ...
 
@@ -176,3 +185,21 @@ class CachePort(Protocol):
     def set(self, key: str, value: str, ttl_seconds: int) -> None: ...
 
     def delete(self, key: str) -> None: ...
+
+
+class EventBusPort(Protocol):
+    """Domain-event publisher (Kafka in prod, StrikeMQ-compatible locally)."""
+
+    def publish(self, topic: str, key: str, payload: dict[str, Any]) -> None: ...
+
+
+class PdfStoragePort(Protocol):
+    def save(
+        self, *, tenant_id: TenantId, contract_id: UUID, sha256: str, content: bytes
+    ) -> str: ...
+
+
+class VirusScanPort(Protocol):
+    def scan(self, content: bytes) -> bool:
+        """True = clean, False = infected."""
+        ...

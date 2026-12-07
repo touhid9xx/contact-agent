@@ -28,6 +28,8 @@ dependencies = [
     "structlog==24.4.0",
     "slowapi==0.1.9",
     "email-validator==2.2.0",
+    "confluent-kafka==2.16.2",
+    "python-multipart==0.0.34",
 ]
 
 [project.optional-dependencies]
