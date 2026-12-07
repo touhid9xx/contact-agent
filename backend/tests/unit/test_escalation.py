@@ -142,6 +142,10 @@ class FakeMetrics:
     def record_escalation(self) -> None:
         self.escalations += 1
 
+    def record_agent_decision(self, outcome: str) -> None: ...
+
+    def record_voice_call(self, amd_result: str) -> None: ...
+
 
 def _stack(
     *,

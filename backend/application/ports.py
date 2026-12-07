@@ -23,6 +23,7 @@ from backend.domain.entities import (
     VoiceCall,
 )
 from backend.domain.value_objects import (
+    AmdResult,
     Channel,
     ContractStatus,
     EscalationStatus,
@@ -270,6 +271,10 @@ class MetricsPort(Protocol):
 
     def record_escalation(self) -> None: ...
 
+    def record_agent_decision(self, outcome: str) -> None: ...
+
+    def record_voice_call(self, amd_result: str) -> None: ...
+
 
 class EscalationRepositoryPort(Protocol):
     def create(self, escalation: Escalation) -> Escalation: ...
@@ -312,3 +317,55 @@ class TemplateRendererPort(Protocol):
     def render(
         self, template: str, channel: Channel, context: dict[str, str]
     ) -> tuple[str, str]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class VoiceCallPlacement:
+    """Telephony placement result (provider call id + talk duration)."""
+
+    call_id: str
+    duration_seconds: int
+
+
+class AmdPort(Protocol):
+    """Answering-machine detection on the answered call audio."""
+
+    def classify(self, *, recipient: str, audio_ref: str) -> AmdResult: ...
+
+
+class TtsPort(Protocol):
+    """Text-to-speech: renders text to a playable audio reference."""
+
+    def synthesize(self, *, text: str, channel: Channel) -> str: ...
+
+
+class VoiceCallPort(Protocol):
+    """Places the outbound call and plays the synthesized audio."""
+
+    def place(self, *, recipient: str, audio_ref: str) -> VoiceCallPlacement: ...
+
+
+class DncPort(Protocol):
+    """Do-not-call registry check (TCPA)."""
+
+    def is_blocked(self, recipient: str) -> bool: ...
+
+
+@dataclass(frozen=True, slots=True)
+class LlmCompletion:
+    """One chat completion: raw model text + provenance for AgentDecision rows."""
+
+    text: str
+    model: str
+    base_url: str
+    temperature: float
+
+
+class LlmPort(Protocol):
+    """Chat-completion surface (OpenCode endpoint in prod, fake in tests/dev).
+
+    Implementations raise backend.domain.exceptions.LlmError on transport,
+    HTTP, or malformed-payload failures — callers apply fallback policy.
+    """
+
+    def complete(self, *, system: str, user: str) -> LlmCompletion: ...

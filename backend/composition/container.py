@@ -16,16 +16,19 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from backend.application.ports import (
+    AmdPort,
     AuditRepositoryPort,
     CachePort,
     ChannelRegistryPort,
     ConsentRepositoryPort,
     ContractRepositoryPort,
     DecisionRepositoryPort,
+    DncPort,
     EscalationRepositoryPort,
     EventBusPort,
     ExtractionPort,
     FieldRepositoryPort,
+    LlmPort,
     MetricsPort,
     NotificationRepositoryPort,
     PasswordHasherPort,
@@ -34,8 +37,10 @@ from backend.application.ports import (
     ResponseRepositoryPort,
     TemplateRendererPort,
     TokenIssuerPort,
+    TtsPort,
     UserRepositoryPort,
     VirusScanPort,
+    VoiceCallPort,
     VoiceRepositoryPort,
 )
 from backend.core.config import Settings
@@ -43,13 +48,22 @@ from backend.core.logging import get_logger
 from backend.domain.value_objects import Channel
 from backend.infrastructure.drivers.channel_email_smtp.adapter import SmtpEmailChannel
 from backend.infrastructure.drivers.channel_sms_textbee.adapter import TextbeeSmsChannel
+from backend.infrastructure.drivers.channel_voice_pyvoip.adapter import (
+    GttsTtsAdapter,
+    PyVoipVoiceChannel,
+    StubAmdAdapter,
+    StubTtsAdapter,
+    WhisperAmdAdapter,
+)
 from backend.infrastructure.drivers.ner_extractor_spacy.adapter import SpacyNerExtractor
 from backend.infrastructure.drivers.pdf_extractor_pdfplumber.adapter import PdfPlumberExtractor
 from backend.infrastructure.drivers.pdf_storage_local import LocalPdfStorage
 from backend.infrastructure.external.argon2_password_hasher import Argon2PasswordHasher
 from backend.infrastructure.external.channel_registry import DictChannelRegistry
+from backend.infrastructure.external.dnc_csv import CsvDncChecker
 from backend.infrastructure.external.jwt_token_issuer import JwtTokenIssuer
 from backend.infrastructure.external.kafka_producer import ConfluentKafkaProducer
+from backend.infrastructure.external.llm_adapters import build_llm_adapter
 from backend.infrastructure.external.prometheus_collectors import PrometheusMetrics
 from backend.infrastructure.external.redis_refresh_blacklist import RedisRefreshBlacklist
 from backend.infrastructure.external.template_loader import FileTemplateRenderer
@@ -114,6 +128,11 @@ class Container:
     metrics: MetricsPort
     channel_registry: ChannelRegistryPort
     template_renderer: TemplateRendererPort
+    llm: LlmPort
+    amd: AmdPort
+    tts: TtsPort
+    voice_port: VoiceCallPort
+    dnc: DncPort
 
     async def dispose(self) -> None:
         """Shutdown: close Redis clients + engine pool (later stages add Kafka/Celery/LLM)."""
@@ -177,4 +196,9 @@ def build_container(settings: Settings) -> Container:
             }
         ),
         template_renderer=FileTemplateRenderer(_templates_dir()),
+        llm=build_llm_adapter(settings),
+        amd=StubAmdAdapter() if settings.voice_mock else WhisperAmdAdapter(),
+        tts=StubTtsAdapter() if settings.voice_mock else GttsTtsAdapter(),
+        voice_port=PyVoipVoiceChannel(mock=settings.voice_mock),
+        dnc=CsvDncChecker(settings.dnc_csv_path),
     )

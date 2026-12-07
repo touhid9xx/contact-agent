@@ -84,6 +84,8 @@ class Settings(BaseSettings):
     email_password: str = ""
     voice_provider: str = "pyvoip"
     voice_mock: bool = True
+    voice_window_start_hour: int = 8
+    voice_window_end_hour: int = 21
 
     # --- Security / compliance ---
     encryption_key: str = ""

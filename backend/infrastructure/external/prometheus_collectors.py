@@ -20,6 +20,12 @@ _NOTIFICATIONS_SENT_TOTAL = Counter(
     labelnames=("channel", "status"),
 )
 _ESCALATIONS_TOTAL = Counter("escalations_total", "Escalations triggered (14-day silence)")
+_AGENT_DECISIONS_TOTAL = Counter(
+    "agent_decisions_total", "Agent channel decisions by outcome", labelnames=("outcome",)
+)
+_VOICE_CALLS_TOTAL = Counter(
+    "voice_calls_total", "Voice calls placed by AMD result", labelnames=("amd_result",)
+)
 
 
 class PrometheusMetrics:
@@ -32,3 +38,9 @@ class PrometheusMetrics:
 
     def record_escalation(self) -> None:
         _ESCALATIONS_TOTAL.inc()
+
+    def record_agent_decision(self, outcome: str) -> None:
+        _AGENT_DECISIONS_TOTAL.labels(outcome=outcome).inc()
+
+    def record_voice_call(self, amd_result: str) -> None:
+        _VOICE_CALLS_TOTAL.labels(amd_result=amd_result).inc()

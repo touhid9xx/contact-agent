@@ -15,14 +15,18 @@ from typing import TYPE_CHECKING, Annotated, cast
 from fastapi import Depends, Header, Request
 
 from backend.application.ports import (
+    AmdPort,
     AuditRepositoryPort,
     CachePort,
     ChannelRegistryPort,
     ConsentRepositoryPort,
     ContractRepositoryPort,
+    DecisionRepositoryPort,
+    DncPort,
     EscalationRepositoryPort,
     EventBusPort,
     FieldRepositoryPort,
+    LlmPort,
     NotificationRepositoryPort,
     PasswordHasherPort,
     PdfStoragePort,
@@ -30,15 +34,20 @@ from backend.application.ports import (
     ResponseRepositoryPort,
     TemplateRendererPort,
     TokenIssuerPort,
+    TtsPort,
     UserRepositoryPort,
     VirusScanPort,
+    VoiceCallPort,
+    VoiceRepositoryPort,
 )
 from backend.application.use_cases.approve_extraction import ApproveExtraction, ClaimContract
+from backend.application.use_cases.decide_notification_channel import DecideNotificationChannel
 from backend.application.use_cases.dispatch_notification import DispatchNotification
 from backend.application.use_cases.extract_fields import ExtractFields
 from backend.application.use_cases.ingest_contract import IngestContract
 from backend.application.use_cases.login_user import LoginUser
 from backend.application.use_cases.logout_user import LogoutUser
+from backend.application.use_cases.place_voice_call import PlaceVoiceCall
 from backend.application.use_cases.refresh_token import RefreshToken
 from backend.application.use_cases.register_user import RegisterUser
 from backend.application.use_cases.reject_extraction import RejectExtraction
@@ -369,4 +378,91 @@ def get_resolve_escalation(
 ) -> ResolveEscalation:
     return ResolveEscalation(
         escalation_repo=escalation_repo, contract_repo=contract_repo, audit_repo=audit_repo
+    )
+
+
+def get_decision_repository(request: Request) -> DecisionRepositoryPort:
+    return get_container(request).decision_repo
+
+
+def get_llm_adapter(request: Request) -> LlmPort:
+    return get_container(request).llm
+
+
+def get_agent_decider(
+    request: Request,
+    contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    consent_repo: Annotated[ConsentRepositoryPort, Depends(get_consent_repository)],
+    response_repo: Annotated[ResponseRepositoryPort, Depends(get_response_repository)],
+    decision_repo: Annotated[DecisionRepositoryPort, Depends(get_decision_repository)],
+    audit_repo: Annotated[AuditRepositoryPort, Depends(get_audit_repository)],
+    event_bus: Annotated[EventBusPort, Depends(get_event_bus)],
+    llm: Annotated[LlmPort, Depends(get_llm_adapter)],
+) -> DecideNotificationChannel:
+    container = get_container(request)
+    return DecideNotificationChannel(
+        contract_repo=contract_repo,
+        consent_repo=consent_repo,
+        response_repo=response_repo,
+        decision_repo=decision_repo,
+        audit_repo=audit_repo,
+        event_bus=event_bus,
+        llm=llm,
+        metrics=container.metrics,
+        prompt_ab_split=container.settings.prompt_ab_split,
+        llm_model=container.settings.llm_model,
+        llm_base_url=container.settings.llm_base_url,
+    )
+
+
+def get_voice_repository(request: Request) -> VoiceRepositoryPort:
+    return get_container(request).voice_repo
+
+
+def get_amd_port(request: Request) -> AmdPort:
+    return get_container(request).amd
+
+
+def get_tts_port(request: Request) -> TtsPort:
+    return get_container(request).tts
+
+
+def get_voice_call_port(request: Request) -> VoiceCallPort:
+    return get_container(request).voice_port
+
+
+def get_dnc_checker(request: Request) -> DncPort:
+    return get_container(request).dnc
+
+
+def get_voice_caller(
+    request: Request,
+    contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    field_repo: Annotated[FieldRepositoryPort, Depends(get_field_repository)],
+    consent_repo: Annotated[ConsentRepositoryPort, Depends(get_consent_repository)],
+    voice_repo: Annotated[VoiceRepositoryPort, Depends(get_voice_repository)],
+    audit_repo: Annotated[AuditRepositoryPort, Depends(get_audit_repository)],
+    event_bus: Annotated[EventBusPort, Depends(get_event_bus)],
+    template_renderer: Annotated[TemplateRendererPort, Depends(get_template_renderer)],
+    amd: Annotated[AmdPort, Depends(get_amd_port)],
+    tts: Annotated[TtsPort, Depends(get_tts_port)],
+    voice_port: Annotated[VoiceCallPort, Depends(get_voice_call_port)],
+    dnc: Annotated[DncPort, Depends(get_dnc_checker)],
+) -> PlaceVoiceCall:
+    container = get_container(request)
+    return PlaceVoiceCall(
+        contract_repo=contract_repo,
+        field_repo=field_repo,
+        consent_repo=consent_repo,
+        voice_repo=voice_repo,
+        audit_repo=audit_repo,
+        event_bus=event_bus,
+        template_renderer=template_renderer,
+        amd=amd,
+        tts=tts,
+        voice_port=voice_port,
+        dnc=dnc,
+        metrics=container.metrics,
+        window_start_hour=container.settings.voice_window_start_hour,
+        window_end_hour=container.settings.voice_window_end_hour,
     )

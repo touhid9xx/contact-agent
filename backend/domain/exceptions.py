@@ -33,6 +33,10 @@ class EscalationError(DomainError):
     """Escalation lifecycle transition failed."""
 
 
+class LlmError(DomainError):
+    """The LLM endpoint call failed or returned an unusable payload (B9)."""
+
+
 class ComplianceError(DomainError):
     """Consent/DNC/GDPR rule blocked the operation."""
 

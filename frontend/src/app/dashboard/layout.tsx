@@ -7,6 +7,7 @@ import {
   FileText,
   LayoutDashboard,
   LogOut,
+  PhoneCall,
   Siren,
   type LucideIcon,
 } from "lucide-react";
@@ -31,6 +32,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Contracts", href: "/dashboard/contracts", icon: FileText },
   { label: "Review queue", href: "/dashboard/review", icon: ClipboardCheck },
   { label: "Notifications", href: "/dashboard/notifications", icon: BellRing },
+  { label: "Voice calls", href: "/dashboard/voice", icon: PhoneCall },
   { label: "Escalations", href: "/dashboard/escalations", icon: Siren },
   { label: "Agent decisions", href: "/dashboard/agent", icon: Bot },
 ];

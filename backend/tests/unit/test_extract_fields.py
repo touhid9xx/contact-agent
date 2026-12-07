@@ -122,6 +122,12 @@ class FakeMetrics:
     def record_escalation(self) -> None:
         return None
 
+    def record_agent_decision(self, outcome: str) -> None:
+        return None
+
+    def record_voice_call(self, amd_result: str) -> None:
+        return None
+
 
 def _contract() -> Contract:
     return Contract(
