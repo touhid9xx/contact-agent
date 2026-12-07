@@ -5,7 +5,7 @@ from dataclasses import replace
 from datetime import date, datetime
 from uuid import UUID
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, select
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from sqlalchemy.orm.exc import StaleDataError
@@ -13,8 +13,9 @@ from sqlalchemy.types import Uuid
 
 from backend.domain.entities import Notification
 from backend.domain.exceptions import ConflictError, ResourceNotFoundError
-from backend.domain.value_objects import Channel, NotificationStatus
+from backend.domain.value_objects import Channel, NotificationStatus, TenantId
 from backend.infrastructure.repositories.base import Base, as_utc
+from backend.infrastructure.repositories.sqlalchemy_contract import ContractModel
 
 
 class NotificationModel(Base):
@@ -123,6 +124,61 @@ class SqlAlchemyNotificationRepository:
                 .order_by(NotificationModel.scheduled_date.asc())
             ).all()
         return [_to_entity(model) for model in models]
+
+    def list_by_tenant(
+        self,
+        tenant_id: TenantId,
+        *,
+        status: NotificationStatus | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[Notification]:
+        conditions = [ContractModel.tenant_id == tenant_id.value]
+        if status is not None:
+            conditions.append(NotificationModel.status == status.value)
+        with self._session_factory() as session:
+            models = session.scalars(
+                select(NotificationModel)
+                .join(ContractModel, ContractModel.id == NotificationModel.contract_id)
+                .where(*conditions)
+                .order_by(NotificationModel.scheduled_date.desc())
+                .limit(limit)
+                .offset(offset)
+            ).all()
+        return [_to_entity(model) for model in models]
+
+    def count_by_tenant(
+        self, tenant_id: TenantId, *, status: NotificationStatus | None = None
+    ) -> int:
+        conditions = [ContractModel.tenant_id == tenant_id.value]
+        if status is not None:
+            conditions.append(NotificationModel.status == status.value)
+        with self._session_factory() as session:
+            total = session.scalar(
+                select(func.count())
+                .select_from(NotificationModel)
+                .join(ContractModel, ContractModel.id == NotificationModel.contract_id)
+                .where(*conditions)
+            )
+        return int(total or 0)
+
+    def daily_counts(self, tenant_id: TenantId, *, since: date) -> list[tuple[date, str, int]]:
+        with self._session_factory() as session:
+            rows = session.execute(
+                select(
+                    NotificationModel.scheduled_date,
+                    NotificationModel.status,
+                    func.count(),
+                )
+                .join(ContractModel, ContractModel.id == NotificationModel.contract_id)
+                .where(
+                    ContractModel.tenant_id == tenant_id.value,
+                    NotificationModel.scheduled_date >= since,
+                )
+                .group_by(NotificationModel.scheduled_date, NotificationModel.status)
+                .order_by(NotificationModel.scheduled_date.asc())
+            ).all()
+        return [(row[0], str(row[1]), int(row[2])) for row in rows]
 
     def update(self, notification: Notification) -> Notification:
         try:

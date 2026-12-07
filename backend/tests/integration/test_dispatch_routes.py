@@ -247,9 +247,9 @@ def test_schedule_run_creates_t30_once(
 
     listing = client.get(f"/api/v1/notifications?contract_id={contract.id}", headers=headers)
     assert listing.status_code == 200
-    assert len(listing.json()) == 1
-    assert listing.json()[0]["template"] == "T-30"
-    assert listing.json()[0]["status"] == "scheduled"
+    assert listing.json()["total"] == 1
+    assert listing.json()["items"][0]["template"] == "T-30"
+    assert listing.json()["items"][0]["status"] == "scheduled"
 
 
 def test_send_unknown_notification_404(
@@ -260,6 +260,54 @@ def test_send_unknown_notification_404(
     headers, _user_id = _headers(client, session_factory, email="ada@example.com")
     response = client.post(f"/api/v1/notifications/{uuid4()}/send", headers=headers)
     assert response.status_code == 404
+
+
+def test_list_notifications_tenant_wide_with_status_filter(
+    dispatch_client: tuple[TestClient, FakeSender, FakeEventBus],
+    session_factory: Callable[[], Session],
+) -> None:
+    client, _sender, _bus = dispatch_client
+    headers, user_id = _headers(client, session_factory, email="ada@example.com")
+    contract, notification = _seed(
+        session_factory, user_id, end_date=date.today() + timedelta(days=30)
+    )
+    client.post(f"/api/v1/notifications/{notification.id}/send", headers=headers)
+
+    listing = client.get("/api/v1/notifications", headers=headers)
+    assert listing.status_code == 200
+    body = listing.json()
+    assert body["total"] == 1
+    assert body["items"][0]["id"] == str(notification.id)
+    assert body["items"][0]["contract_id"] == str(contract.id)
+
+    sent_only = client.get("/api/v1/notifications?status=sent", headers=headers)
+    assert sent_only.json()["total"] == 1
+    failed_only = client.get("/api/v1/notifications?status=failed", headers=headers)
+    assert failed_only.json()["total"] == 0
+
+
+def test_daily_stats_counts_by_status(
+    dispatch_client: tuple[TestClient, FakeSender, FakeEventBus],
+    session_factory: Callable[[], Session],
+) -> None:
+    client, _sender, _bus = dispatch_client
+    headers, user_id = _headers(client, session_factory, email="op@example.com", role="operator")
+    _contract, notification = _seed(
+        session_factory, user_id, end_date=date.today() + timedelta(days=30)
+    )
+    assert (
+        client.post(f"/api/v1/notifications/{notification.id}/send", headers=headers).status_code
+        == 202
+    )
+
+    stats = client.get("/api/v1/notifications/stats/daily?days=7", headers=headers)
+    assert stats.status_code == 200
+    rows = stats.json()
+    assert len(rows) == 7
+    today_row = rows[-1]
+    assert today_row["date"] == date.today().isoformat()
+    assert today_row["sent"] == 1
+    assert today_row["failed"] == 0
 
 
 def test_schedule_run_requires_operator(

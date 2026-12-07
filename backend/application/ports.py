@@ -26,6 +26,7 @@ from backend.domain.value_objects import (
     ContractStatus,
     ExtractionMethod,
     FieldName,
+    NotificationStatus,
     Role,
     TenantId,
 )
@@ -146,6 +147,21 @@ class NotificationRepositoryPort(Protocol):
     def upsert(self, notification: Notification) -> Notification: ...
 
     def list_by_contract(self, contract_id: UUID) -> list[Notification]: ...
+
+    def list_by_tenant(
+        self,
+        tenant_id: TenantId,
+        *,
+        status: NotificationStatus | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[Notification]: ...
+
+    def count_by_tenant(
+        self, tenant_id: TenantId, *, status: NotificationStatus | None = None
+    ) -> int: ...
+
+    def daily_counts(self, tenant_id: TenantId, *, since: date) -> list[tuple[date, str, int]]: ...
 
     def update(self, notification: Notification) -> Notification: ...
 

@@ -100,6 +100,24 @@ class FakeNotificationRepo:
     def list_by_contract(self, contract_id: UUID) -> list[Notification]:
         return [self._notification] if self._notification.contract_id == contract_id else []
 
+    def list_by_tenant(
+        self,
+        tenant_id: TenantId,
+        *,
+        status: NotificationStatus | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[Notification]:
+        return [self._notification]
+
+    def count_by_tenant(
+        self, tenant_id: TenantId, *, status: NotificationStatus | None = None
+    ) -> int:
+        return 1
+
+    def daily_counts(self, tenant_id: TenantId, *, since: date) -> list[tuple[date, str, int]]:
+        return []
+
     def update(self, notification: Notification) -> Notification:
         self._notification = replace(notification, version=notification.version + 1)
         return self._notification

@@ -23,3 +23,17 @@ class ScheduleRunResponse(BaseModel):
     contracts_scanned: int
     created: int
     skipped: int
+
+
+class NotificationListResponse(BaseModel):
+    items: list[NotificationResponse]
+    total: int
+    limit: int
+    offset: int
+
+
+class DailyNotificationStatsResponse(BaseModel):
+    date: date
+    sent: int
+    failed: int
+    skipped: int
