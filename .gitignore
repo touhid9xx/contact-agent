@@ -23,6 +23,9 @@ agent.md
 node_modules/
 .next/
 out/
+test-results/
+playwright-report/
+next-env.d.ts
 
 # Runtime data + artifacts
 artifacts/
