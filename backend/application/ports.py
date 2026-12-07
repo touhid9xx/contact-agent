@@ -115,6 +115,12 @@ class ContractRepositoryPort(Protocol):
         include_deleted: bool = False,
     ) -> int: ...
 
+    def list_by_status(
+        self, status: ContractStatus, *, limit: int = 100, offset: int = 0
+    ) -> list[Contract]:
+        """System-wide scan (scheduler only — no tenant filter)."""
+        ...
+
     def update(self, contract: Contract) -> Contract: ...
 
 
@@ -229,3 +235,25 @@ class ExtractionPort(Protocol):
 
 class MetricsPort(Protocol):
     def record_extraction(self, confidence: float) -> None: ...
+
+    def record_notification(self, channel: str, status: str) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class SendResult:
+    ok: bool
+    error: str | None = None
+
+
+class ChannelSenderPort(Protocol):
+    def send(self, *, recipient: str, subject: str, body: str) -> SendResult: ...
+
+
+class ChannelRegistryPort(Protocol):
+    def get(self, channel: Channel) -> ChannelSenderPort: ...
+
+
+class TemplateRendererPort(Protocol):
+    def render(
+        self, template: str, channel: Channel, context: dict[str, str]
+    ) -> tuple[str, str]: ...

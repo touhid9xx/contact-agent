@@ -150,6 +150,19 @@ class SqlAlchemyContractRepository:
             )
         return int(total or 0)
 
+    def list_by_status(
+        self, status: ContractStatus, *, limit: int = 100, offset: int = 0
+    ) -> list[Contract]:
+        with self._session_factory() as session:
+            models = session.scalars(
+                select(ContractModel)
+                .where(ContractModel.status == status.value)
+                .order_by(ContractModel.created_at.asc())
+                .limit(limit)
+                .offset(offset)
+            ).all()
+        return [_to_entity(model) for model in models]
+
     def update(self, contract: Contract) -> Contract:
         try:
             with self._session_factory() as session:

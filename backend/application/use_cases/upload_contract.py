@@ -12,15 +12,16 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from backend.application.ports import (
+    ConsentRepositoryPort,
     ContractRepositoryPort,
     EventBusPort,
     PdfStoragePort,
     VirusScanPort,
 )
-from backend.domain.entities import Contract
+from backend.domain.entities import Contract, CustomerConsent
 from backend.domain.events import CONTRACT_INGESTED_TOPIC
 from backend.domain.exceptions import ConflictError, EventStreamError, ValidationError
-from backend.domain.value_objects import ContractStatus, TenantId
+from backend.domain.value_objects import Channel, ContractStatus, TenantId
 
 _PDF_MAGIC = b"%PDF-"
 
@@ -29,6 +30,7 @@ class UploadContract:
     def __init__(
         self,
         contract_repo: ContractRepositoryPort,
+        consent_repo: ConsentRepositoryPort,
         pdf_storage: PdfStoragePort,
         event_bus: EventBusPort,
         virus_scanner: VirusScanPort,
@@ -36,6 +38,7 @@ class UploadContract:
         max_bytes: int,
     ) -> None:
         self._contract_repo = contract_repo
+        self._consent_repo = consent_repo
         self._pdf_storage = pdf_storage
         self._event_bus = event_bus
         self._virus_scanner = virus_scanner
@@ -76,6 +79,17 @@ class UploadContract:
             updated_at=now,
         )
         created = self._contract_repo.create(contract)
+        # Operator-attested EMAIL consent on file (revocable via STOP webhook, B8).
+        self._consent_repo.create(
+            CustomerConsent(
+                id=uuid4(),
+                contract_id=contract_id,
+                channel=Channel.EMAIL,
+                granted_at=now,
+                revoked_at=None,
+                ip_address="",
+            )
+        )
         try:
             self._event_bus.publish(
                 CONTRACT_INGESTED_TOPIC,

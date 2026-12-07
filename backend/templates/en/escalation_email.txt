@@ -1,0 +1,4 @@
+Subject: Action needed — contract $contract_id ended $end_date
+Hello,
+
+We have not heard back about your contract ($contract_id), which ended on $end_date. A member of our team will be in touch shortly. If you have already responded, please disregard this message.

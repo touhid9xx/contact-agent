@@ -1,0 +1,1 @@
+Reminder ($template): your contract ends $end_date. Reference $contract_id. Please contact us to renew.

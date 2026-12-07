@@ -9,20 +9,26 @@ from dataclasses import replace
 from datetime import UTC, date, datetime
 from uuid import UUID, uuid4
 
-from backend.application.ports import ContractRepositoryPort, EventBusPort
-from backend.domain.entities import Contract
+from backend.application.ports import (
+    ConsentRepositoryPort,
+    ContractRepositoryPort,
+    EventBusPort,
+)
+from backend.domain.entities import Contract, CustomerConsent
 from backend.domain.events import CONTRACT_INGESTED_TOPIC
 from backend.domain.exceptions import ConflictError, EventStreamError
-from backend.domain.value_objects import ContractStatus, TenantId
+from backend.domain.value_objects import Channel, ContractStatus, TenantId
 
 
 class IngestContract:
     def __init__(
         self,
         contract_repo: ContractRepositoryPort,
+        consent_repo: ConsentRepositoryPort,
         event_bus: EventBusPort,
     ) -> None:
         self._contract_repo = contract_repo
+        self._consent_repo = consent_repo
         self._event_bus = event_bus
 
     async def execute(
@@ -56,6 +62,17 @@ class IngestContract:
             updated_at=now,
         )
         created = self._contract_repo.create(contract)
+        # Operator-attested EMAIL consent on file (revocable via STOP webhook, B8).
+        self._consent_repo.create(
+            CustomerConsent(
+                id=uuid4(),
+                contract_id=contract.id,
+                channel=Channel.EMAIL,
+                granted_at=now,
+                revoked_at=None,
+                ip_address="",
+            )
+        )
         try:
             self._event_bus.publish(
                 CONTRACT_INGESTED_TOPIC,

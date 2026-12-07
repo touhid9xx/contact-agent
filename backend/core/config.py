@@ -74,6 +74,8 @@ class Settings(BaseSettings):
     # --- Channels ---
     sms_provider: str = "textbee"
     textbee_base_url: str = "http://localhost:8080"
+    textbee_api_key: str = ""
+    scheduler_enabled: bool = True
     email_host: str = "localhost"
     email_port: int = 2525
     email_from: str = "noreply@contract-agent.local"

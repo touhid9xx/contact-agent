@@ -16,17 +16,22 @@ from fastapi import Depends, Header, Request
 
 from backend.application.ports import (
     AuditRepositoryPort,
+    ChannelRegistryPort,
+    ConsentRepositoryPort,
     ContractRepositoryPort,
     EventBusPort,
     FieldRepositoryPort,
+    NotificationRepositoryPort,
     PasswordHasherPort,
     PdfStoragePort,
     RefreshBlacklistPort,
+    TemplateRendererPort,
     TokenIssuerPort,
     UserRepositoryPort,
     VirusScanPort,
 )
 from backend.application.use_cases.approve_extraction import ApproveExtraction, ClaimContract
+from backend.application.use_cases.dispatch_notification import DispatchNotification
 from backend.application.use_cases.extract_fields import ExtractFields
 from backend.application.use_cases.ingest_contract import IngestContract
 from backend.application.use_cases.login_user import LoginUser
@@ -35,6 +40,7 @@ from backend.application.use_cases.refresh_token import RefreshToken
 from backend.application.use_cases.register_user import RegisterUser
 from backend.application.use_cases.reject_extraction import RejectExtraction
 from backend.application.use_cases.review_field import ReviewField
+from backend.application.use_cases.schedule_reminders import ScheduleReminders
 from backend.application.use_cases.upload_contract import UploadContract
 from backend.domain.entities import User
 from backend.domain.exceptions import AuthenticationError, PolicyViolationError
@@ -157,12 +163,14 @@ def get_virus_scanner(request: Request) -> VirusScanPort:
 def get_upload_contract(
     request: Request,
     contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    consent_repo: Annotated[ConsentRepositoryPort, Depends(get_consent_repository)],
     pdf_storage: Annotated[PdfStoragePort, Depends(get_pdf_storage)],
     event_bus: Annotated[EventBusPort, Depends(get_event_bus)],
     virus_scanner: Annotated[VirusScanPort, Depends(get_virus_scanner)],
 ) -> UploadContract:
     return UploadContract(
         contract_repo=contract_repo,
+        consent_repo=consent_repo,
         pdf_storage=pdf_storage,
         event_bus=event_bus,
         virus_scanner=virus_scanner,
@@ -172,9 +180,12 @@ def get_upload_contract(
 
 def get_ingest_contract(
     contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    consent_repo: Annotated[ConsentRepositoryPort, Depends(get_consent_repository)],
     event_bus: Annotated[EventBusPort, Depends(get_event_bus)],
 ) -> IngestContract:
-    return IngestContract(contract_repo=contract_repo, event_bus=event_bus)
+    return IngestContract(
+        contract_repo=contract_repo, consent_repo=consent_repo, event_bus=event_bus
+    )
 
 
 def get_field_repository(request: Request) -> FieldRepositoryPort:
@@ -242,4 +253,54 @@ def get_reject_extraction(
         field_repo=field_repo,
         audit_repo=audit_repo,
         event_bus=event_bus,
+    )
+
+
+def get_notification_repository(request: Request) -> NotificationRepositoryPort:
+    return get_container(request).notification_repo
+
+
+def get_consent_repository(request: Request) -> ConsentRepositoryPort:
+    return get_container(request).consent_repo
+
+
+def get_channel_registry(request: Request) -> ChannelRegistryPort:
+    return get_container(request).channel_registry
+
+
+def get_template_renderer(request: Request) -> TemplateRendererPort:
+    return get_container(request).template_renderer
+
+
+def get_dispatch_notification(
+    request: Request,
+    notification_repo: Annotated[NotificationRepositoryPort, Depends(get_notification_repository)],
+    contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    field_repo: Annotated[FieldRepositoryPort, Depends(get_field_repository)],
+    consent_repo: Annotated[ConsentRepositoryPort, Depends(get_consent_repository)],
+    channel_registry: Annotated[ChannelRegistryPort, Depends(get_channel_registry)],
+    template_renderer: Annotated[TemplateRendererPort, Depends(get_template_renderer)],
+    event_bus: Annotated[EventBusPort, Depends(get_event_bus)],
+) -> DispatchNotification:
+    return DispatchNotification(
+        notification_repo=notification_repo,
+        contract_repo=contract_repo,
+        field_repo=field_repo,
+        consent_repo=consent_repo,
+        channel_registry=channel_registry,
+        template_renderer=template_renderer,
+        event_bus=event_bus,
+        metrics=get_container(request).metrics,
+    )
+
+
+def get_schedule_reminders(
+    contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    consent_repo: Annotated[ConsentRepositoryPort, Depends(get_consent_repository)],
+    notification_repo: Annotated[NotificationRepositoryPort, Depends(get_notification_repository)],
+) -> ScheduleReminders:
+    return ScheduleReminders(
+        contract_repo=contract_repo,
+        consent_repo=consent_repo,
+        notification_repo=notification_repo,
     )

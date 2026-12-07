@@ -8,7 +8,7 @@ field.needs_review) events publish to Kafka.
 """
 
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from uuid import UUID, uuid4
 
 from backend.application.ports import (
@@ -30,6 +30,13 @@ from backend.domain.value_objects import ContractStatus, FieldName, TenantId
 
 # Re-exported for consumer wiring readability (topic constants live in domain).
 __all__ = ["CONTRACT_INGESTED_TOPIC", "ExtractFields"]
+
+
+def _parse_iso_date(value: str) -> date | None:
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
 
 
 def _merge_candidates(candidates: list[RawFieldCandidate]) -> dict[FieldName, RawFieldCandidate]:
@@ -96,7 +103,18 @@ class ExtractFields:
 
         needs_review_count = sum(1 for field in fields if field.needs_review)
         new_status = ContractStatus.NEEDS_REVIEW if needs_review_count else ContractStatus.SCHEDULED
-        self._contract_repo.update(replace(contract, status=new_status, updated_at=now))
+        # Sync extracted start/end dates onto the contract row for scheduling (B7).
+        synced = replace(contract, status=new_status, updated_at=now)
+        for field in fields:
+            if field.field_name is FieldName.START_DATE:
+                parsed_start = _parse_iso_date(field.value)
+                if parsed_start is not None:
+                    synced = replace(synced, start_date=parsed_start)
+            elif field.field_name is FieldName.END_DATE:
+                parsed_end = _parse_iso_date(field.value)
+                if parsed_end is not None:
+                    synced = replace(synced, end_date=parsed_end)
+        self._contract_repo.update(synced)
 
         for field in fields:
             if field.needs_review:

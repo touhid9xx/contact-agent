@@ -8,8 +8,10 @@ from typing import Any
 import pytest
 from backend.infrastructure.drivers.pdf_storage_local import LocalPdfStorage
 from backend.infrastructure.external.virus_scan_stub import StubVirusScanner
+from backend.infrastructure.repositories.sqlalchemy_consent import SqlAlchemyConsentRepository
 from backend.infrastructure.repositories.sqlalchemy_contract import SqlAlchemyContractRepository
 from backend.interfaces.deps import (
+    get_consent_repository,
     get_contract_repository,
     get_event_bus,
     get_pdf_storage,
@@ -45,6 +47,9 @@ def contract_client(
     auth_app.dependency_overrides[get_pdf_storage] = lambda: LocalPdfStorage(str(tmp_path))
     auth_app.dependency_overrides[get_contract_repository] = lambda: (
         SqlAlchemyContractRepository(session_factory)
+    )
+    auth_app.dependency_overrides[get_consent_repository] = lambda: SqlAlchemyConsentRepository(
+        session_factory
     )
     with TestClient(auth_app) as client:
         yield client, bus

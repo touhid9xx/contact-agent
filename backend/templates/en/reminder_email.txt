@@ -1,0 +1,4 @@
+Subject: Contract reminder ($template) — your contract ends $end_date
+Hello,
+
+This is a reminder ($template) that your contract ($contract_id) ends on $end_date. Please get in touch to renew or arrange the next steps.

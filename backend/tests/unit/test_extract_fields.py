@@ -1,7 +1,7 @@
 """ExtractFields aggregation/status/metrics with fake ports (§11 B5)."""
 
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -38,6 +38,11 @@ class FakeContractRepo:
         if tenant_id == self._contract.tenant_id and pdf_sha256 == self._contract.pdf_sha256:
             return self._contract
         return None
+
+    def list_by_status(
+        self, status: ContractStatus, *, limit: int = 100, offset: int = 0
+    ) -> list[Contract]:
+        return [self._contract] if self._contract.status is status else []
 
     def list_by_tenant(
         self,
@@ -103,9 +108,13 @@ class FakeExtractor:
 class FakeMetrics:
     def __init__(self) -> None:
         self.confidences: list[float] = []
+        self.notifications: list[tuple[str, str]] = []
 
     def record_extraction(self, confidence: float) -> None:
         self.confidences.append(confidence)
+
+    def record_notification(self, channel: str, status: str) -> None:
+        self.notifications.append((channel, status))
 
 
 def _contract() -> Contract:
@@ -166,6 +175,8 @@ async def test_high_confidence_fields_schedule_contract() -> None:
     assert len(fields) == 2
     assert all(not field.needs_review for field in fields)
     assert contract_repo.updated[-1].status is ContractStatus.SCHEDULED
+    # B7 amendment: extracted dates sync onto the contract row for scheduling.
+    assert contract_repo.updated[-1].start_date == date(2026, 1, 1)
     assert metrics.confidences == [0.95, 0.90]
     topics = [topic for topic, _key, _payload in bus.events]
     assert topics == ["fields.extracted"]

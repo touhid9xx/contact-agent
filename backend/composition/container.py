@@ -7,6 +7,7 @@ here — never anywhere else. dispose() closes clients + the engine pool.
 """
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, cast
 
 from redis import Redis
@@ -17,6 +18,7 @@ from sqlalchemy.pool import StaticPool
 from backend.application.ports import (
     AuditRepositoryPort,
     CachePort,
+    ChannelRegistryPort,
     ConsentRepositoryPort,
     ContractRepositoryPort,
     DecisionRepositoryPort,
@@ -29,6 +31,7 @@ from backend.application.ports import (
     PdfStoragePort,
     RefreshBlacklistPort,
     ResponseRepositoryPort,
+    TemplateRendererPort,
     TokenIssuerPort,
     UserRepositoryPort,
     VirusScanPort,
@@ -36,14 +39,19 @@ from backend.application.ports import (
 )
 from backend.core.config import Settings
 from backend.core.logging import get_logger
+from backend.domain.value_objects import Channel
+from backend.infrastructure.drivers.channel_email_smtp.adapter import SmtpEmailChannel
+from backend.infrastructure.drivers.channel_sms_textbee.adapter import TextbeeSmsChannel
 from backend.infrastructure.drivers.ner_extractor_spacy.adapter import SpacyNerExtractor
 from backend.infrastructure.drivers.pdf_extractor_pdfplumber.adapter import PdfPlumberExtractor
 from backend.infrastructure.drivers.pdf_storage_local import LocalPdfStorage
 from backend.infrastructure.external.argon2_password_hasher import Argon2PasswordHasher
+from backend.infrastructure.external.channel_registry import DictChannelRegistry
 from backend.infrastructure.external.jwt_token_issuer import JwtTokenIssuer
 from backend.infrastructure.external.kafka_producer import ConfluentKafkaProducer
 from backend.infrastructure.external.prometheus_collectors import PrometheusMetrics
 from backend.infrastructure.external.redis_refresh_blacklist import RedisRefreshBlacklist
+from backend.infrastructure.external.template_loader import FileTemplateRenderer
 from backend.infrastructure.external.virus_scan_stub import StubVirusScanner
 from backend.infrastructure.repositories.redis_cache import RedisCache
 from backend.infrastructure.repositories.sqlalchemy_audit import SqlAlchemyAuditRepository
@@ -59,6 +67,10 @@ from backend.infrastructure.repositories.sqlalchemy_user import SqlAlchemyUserRe
 from backend.infrastructure.repositories.sqlalchemy_voice import SqlAlchemyVoiceRepository
 
 logger = get_logger(__name__)
+
+
+def _templates_dir() -> Path:
+    return Path(__file__).resolve().parents[1] / "templates" / "en"
 
 
 def _build_engine(settings: Settings) -> Engine:
@@ -97,6 +109,8 @@ class Container:
     virus_scanner: VirusScanPort
     extractors: list[ExtractionPort]
     metrics: MetricsPort
+    channel_registry: ChannelRegistryPort
+    template_renderer: TemplateRendererPort
 
     async def dispose(self) -> None:
         """Shutdown: close Redis clients + engine pool (later stages add Kafka/Celery/LLM)."""
@@ -142,4 +156,21 @@ def build_container(settings: Settings) -> Container:
         virus_scanner=StubVirusScanner(enabled=not settings.skip_virus_scan),
         extractors=[PdfPlumberExtractor(), SpacyNerExtractor()],
         metrics=PrometheusMetrics(),
+        channel_registry=DictChannelRegistry(
+            {
+                Channel.EMAIL: SmtpEmailChannel(
+                    host=settings.email_host,
+                    port=settings.email_port,
+                    from_address=settings.email_from,
+                    use_tls=settings.email_use_tls,
+                    username=settings.email_username,
+                    password=settings.email_password,
+                ),
+                Channel.SMS: TextbeeSmsChannel(
+                    base_url=settings.textbee_base_url,
+                    api_key=settings.textbee_api_key,
+                ),
+            }
+        ),
+        template_renderer=FileTemplateRenderer(_templates_dir()),
     )

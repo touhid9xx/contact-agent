@@ -1,0 +1,1 @@
+Action needed: contract $contract_id ended $end_date and we have not heard back. Our team will contact you shortly.

@@ -95,7 +95,7 @@ services:
     image: rnwood/smtp4dev:3.15.0
     restart: unless-stopped
     ports:
-      - "2525:2525"
+      - "2525:25"
       - "8025:80"
 
 volumes:

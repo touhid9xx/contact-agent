@@ -11,10 +11,12 @@ from backend.infrastructure.repositories.sqlalchemy_audit import (
     AuditLogModel,
     SqlAlchemyAuditRepository,
 )
+from backend.infrastructure.repositories.sqlalchemy_consent import SqlAlchemyConsentRepository
 from backend.infrastructure.repositories.sqlalchemy_contract import SqlAlchemyContractRepository
 from backend.infrastructure.repositories.sqlalchemy_field import SqlAlchemyFieldRepository
 from backend.interfaces.deps import (
     get_audit_repository,
+    get_consent_repository,
     get_contract_repository,
     get_event_bus,
     get_field_repository,
@@ -56,6 +58,9 @@ def extraction_client(
     auth_app.dependency_overrides[get_pdf_storage] = lambda: LocalPdfStorage(str(tmp_path))
     auth_app.dependency_overrides[get_contract_repository] = lambda: (
         SqlAlchemyContractRepository(session_factory)
+    )
+    auth_app.dependency_overrides[get_consent_repository] = lambda: SqlAlchemyConsentRepository(
+        session_factory
     )
     auth_app.dependency_overrides[get_field_repository] = lambda: SqlAlchemyFieldRepository(
         session_factory

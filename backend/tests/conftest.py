@@ -33,6 +33,7 @@ def test_settings() -> Settings:
         llm_adapter="fake",
         opencode_api_token=SecretStr("test-token-not-used"),
         kafka_consumer_enabled=False,
+        scheduler_enabled=False,
     )
 
 

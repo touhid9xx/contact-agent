@@ -14,9 +14,17 @@ _EXTRACTION_CONFIDENCE_HISTOGRAM = Histogram(
     "Distribution of extraction confidence scores",
     buckets=(0.5, 0.65, 0.7, 0.8, 0.85, 0.9, 0.95, 0.99, 1.0),
 )
+_NOTIFICATIONS_SENT_TOTAL = Counter(
+    "notifications_sent_total",
+    "Notifications by channel and terminal status",
+    labelnames=("channel", "status"),
+)
 
 
 class PrometheusMetrics:
     def record_extraction(self, confidence: float) -> None:
         _EXTRACTIONS_TOTAL.inc()
         _EXTRACTION_CONFIDENCE_HISTOGRAM.observe(confidence)
+
+    def record_notification(self, channel: str, status: str) -> None:
+        _NOTIFICATIONS_SENT_TOTAL.labels(channel=channel, status=status).inc()
