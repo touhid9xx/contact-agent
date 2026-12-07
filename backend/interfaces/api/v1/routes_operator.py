@@ -11,7 +11,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
 
-from backend.application.ports import ContractRepositoryPort, FieldRepositoryPort
+from backend.application.ports import (
+    AuditRepositoryPort,
+    ContractRepositoryPort,
+    FieldRepositoryPort,
+)
 from backend.application.use_cases.approve_extraction import ApproveExtraction, ClaimContract
 from backend.application.use_cases.reject_extraction import RejectExtraction
 from backend.core.logging import request_id_ctx
@@ -20,6 +24,7 @@ from backend.domain.exceptions import ResourceNotFoundError
 from backend.domain.value_objects import ContractStatus
 from backend.interfaces.deps import (
     get_approve_extraction,
+    get_audit_repository,
     get_claim_contract,
     get_contract_repository,
     get_field_repository,
@@ -29,6 +34,7 @@ from backend.interfaces.deps import (
 from backend.interfaces.schemas.contracts import ContractResponse
 from backend.interfaces.schemas.extraction import ExtractedFieldResponse
 from backend.interfaces.schemas.operator import (
+    AuditLogResponse,
     ClaimRequest,
     OperatorContractDetailResponse,
     QueueResponse,
@@ -81,6 +87,20 @@ async def get_operator_contract(
         contract=ContractResponse.model_validate(contract),
         fields=[ExtractedFieldResponse.model_validate(field) for field in fields],
     )
+
+
+@router.get("/contracts/{contract_id}/audit", response_model=list[AuditLogResponse])
+async def list_contract_audit(
+    contract_id: UUID,
+    current_user: Annotated[User, Depends(require_operator)],
+    contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    audit_repo: Annotated[AuditRepositoryPort, Depends(get_audit_repository)],
+) -> list[AuditLogResponse]:
+    contract = contract_repo.get_by_id(current_user.tenant_id, contract_id)
+    if contract is None:
+        raise ResourceNotFoundError("contract not found")
+    entries = audit_repo.list_by_entity("contract", contract_id)
+    return [AuditLogResponse.model_validate(entry) for entry in entries]
 
 
 @router.post("/queue/claim", response_model=ContractResponse)

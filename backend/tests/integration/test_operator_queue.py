@@ -338,6 +338,42 @@ def test_approve_wrong_state_conflicts(
     assert response.status_code == 409
 
 
+def test_audit_endpoint_lists_contract_actions(
+    operator_client: tuple[TestClient, FakeEventBus],
+    session_factory: Callable[[], Session],
+) -> None:
+    client, _bus = operator_client
+    headers, user_id = _headers(
+        client, session_factory, tenant=TENANT_A, email="op@example.com", role="operator"
+    )
+    contract = _seed_contract(
+        session_factory,
+        tenant=TENANT_A,
+        uploaded_by=user_id,
+        status=ContractStatus.NEEDS_REVIEW,
+        address_needs_review=False,
+        sha="2" * 64,
+    )
+    claim = client.post(
+        "/api/v1/operator/queue/claim",
+        json={"contract_id": str(contract.id), "version": 1},
+        headers=headers,
+    )
+    assert claim.status_code == 200
+    approved = client.patch(
+        f"/api/v1/operator/contracts/{contract.id}/approve",
+        json={"version": claim.json()["version"]},
+        headers=headers,
+    )
+    assert approved.status_code == 200
+
+    audit = client.get(f"/api/v1/operator/contracts/{contract.id}/audit", headers=headers)
+    assert audit.status_code == 200
+    actions = [entry["action"] for entry in audit.json()]
+    assert actions == ["contract.claimed", "contract.approved"]
+    assert audit.json()[0]["actor"] == "op@example.com"
+
+
 def test_viewer_forbidden_from_queue(
     operator_client: tuple[TestClient, FakeEventBus],
     session_factory: Callable[[], Session],
