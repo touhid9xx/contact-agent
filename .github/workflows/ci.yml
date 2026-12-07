@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install (B1 slim stack + dev tools)
+        run: pip install -e "backend[dev]"
+      - name: Ruff lint
+        run: ruff check backend
+      - name: Ruff format check
+        run: ruff format --check backend
+      # --config-file is required: a bare `mypy backend` from the repo root
+      # would not discover backend/pyproject.toml (see agent.md, contradiction 5).
+      - name: Mypy strict
+        run: mypy --config-file backend/pyproject.toml backend
+      - name: Unit tests (B1 scope; coverage gate activates at B3)
+        run: pytest backend/tests/unit -q
+      - name: Docker Compose config
+        run: docker compose config -q

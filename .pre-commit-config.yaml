@@ -1,0 +1,12 @@
+# B1: ruff + bandit. mypy/gitleaks hooks added in B2 (see agent.md TODO).
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.4
+    hooks:
+      - id: ruff
+      - id: ruff-format
+  - repo: https://github.com/PyCQA/bandit
+    rev: 1.7.10
+    hooks:
+      - id: bandit
+        args: ["-r", "backend", "-ll"]

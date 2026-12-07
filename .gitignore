@@ -1,0 +1,32 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Agent save-game (gitignored by design, see agent.md)
+agent.md
+
+# Node / frontend
+node_modules/
+.next/
+out/
+
+# Runtime data + artifacts
+artifacts/
+data/raw/
+data/voice/
+*.log
+.agent-cache/
