@@ -1,5 +1,7 @@
 """Fernet helpers + EncryptedString TypeDecorator (B1 core, exercised in B2)."""
 
+from types import SimpleNamespace
+
 import pytest
 from backend.core.encryption import EncryptedString, generate_fernet_key, get_fernet
 from sqlalchemy import create_engine
@@ -28,8 +30,15 @@ def test_encrypted_string_none_passthrough() -> None:
     assert column.process_result_value(None, DIALECT) is None
 
 
-def test_missing_key_refuses_plaintext() -> None:
+def test_missing_key_refuses_plaintext(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(ValueError):
         get_fernet("")
+    # No key anywhere: env unset AND Settings fallback yields "" (a developer
+    # .env with a real key must not leak into this test).
+    monkeypatch.delenv("ENCRYPTION_KEY", raising=False)
+    monkeypatch.setattr(
+        "backend.core.encryption.Settings",
+        lambda **_kwargs: SimpleNamespace(encryption_key=""),
+    )
     with pytest.raises(ValueError):
         EncryptedString(key="").process_bind_param("secret", DIALECT)

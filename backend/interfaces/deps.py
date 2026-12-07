@@ -26,12 +26,14 @@ from backend.application.ports import (
     UserRepositoryPort,
     VirusScanPort,
 )
+from backend.application.use_cases.approve_extraction import ApproveExtraction, ClaimContract
 from backend.application.use_cases.extract_fields import ExtractFields
 from backend.application.use_cases.ingest_contract import IngestContract
 from backend.application.use_cases.login_user import LoginUser
 from backend.application.use_cases.logout_user import LogoutUser
 from backend.application.use_cases.refresh_token import RefreshToken
 from backend.application.use_cases.register_user import RegisterUser
+from backend.application.use_cases.reject_extraction import RejectExtraction
 from backend.application.use_cases.review_field import ReviewField
 from backend.application.use_cases.upload_contract import UploadContract
 from backend.domain.entities import User
@@ -206,3 +208,38 @@ def get_review_field(
     audit_repo: Annotated[AuditRepositoryPort, Depends(get_audit_repository)],
 ) -> ReviewField:
     return ReviewField(contract_repo=contract_repo, field_repo=field_repo, audit_repo=audit_repo)
+
+
+def get_claim_contract(
+    contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    audit_repo: Annotated[AuditRepositoryPort, Depends(get_audit_repository)],
+) -> ClaimContract:
+    return ClaimContract(contract_repo=contract_repo, audit_repo=audit_repo)
+
+
+def get_approve_extraction(
+    contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    field_repo: Annotated[FieldRepositoryPort, Depends(get_field_repository)],
+    audit_repo: Annotated[AuditRepositoryPort, Depends(get_audit_repository)],
+    event_bus: Annotated[EventBusPort, Depends(get_event_bus)],
+) -> ApproveExtraction:
+    return ApproveExtraction(
+        contract_repo=contract_repo,
+        field_repo=field_repo,
+        audit_repo=audit_repo,
+        event_bus=event_bus,
+    )
+
+
+def get_reject_extraction(
+    contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    field_repo: Annotated[FieldRepositoryPort, Depends(get_field_repository)],
+    audit_repo: Annotated[AuditRepositoryPort, Depends(get_audit_repository)],
+    event_bus: Annotated[EventBusPort, Depends(get_event_bus)],
+) -> RejectExtraction:
+    return RejectExtraction(
+        contract_repo=contract_repo,
+        field_repo=field_repo,
+        audit_repo=audit_repo,
+        event_bus=event_bus,
+    )

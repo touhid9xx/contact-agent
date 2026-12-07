@@ -138,8 +138,10 @@ def _violations(layer: str) -> list[str]:
                 if module.startswith("backend.interfaces"):
                     violations.append(f"infrastructure must not import interfaces: {where}")
             elif layer == "core":
-                if _is_backend_module(module):
-                    violations.append(f"core is a leaf and imports no backend modules: {where}")
+                # Leaf = depends on no OTHER layer; same-layer (backend.core.*)
+                # imports are legal (e.g. encryption resolving Settings).
+                if _is_backend_module(module) and not module.startswith("backend.core"):
+                    violations.append(f"core is a leaf and imports no other layers: {where}")
     return violations
 
 
