@@ -1,6 +1,6 @@
 """SQLAlchemy user repository (sync engine; see agent.md §8 B2 note).
 
-MySQL via pymysql in Docker, SQLite in tests — same models, portable types.
+Postgres via psycopg in Docker, SQLite in tests — same models, portable types.
 Email uniqueness is per-tenant (uq_user_tenant_email).
 """
 
@@ -16,7 +16,7 @@ from sqlalchemy.types import Uuid
 from backend.domain.entities import User
 from backend.domain.exceptions import ConflictError
 from backend.domain.value_objects import Role, TenantId
-from backend.infrastructure.repositories.base import Base
+from backend.infrastructure.repositories.base import Base, as_utc
 
 
 class UserModel(Base):
@@ -45,7 +45,7 @@ def _to_entity(model: UserModel) -> User:
         hashed_password=model.hashed_password,
         role=Role(model.role),
         is_active=model.is_active,
-        created_at=model.created_at,
+        created_at=as_utc(model.created_at) or model.created_at,
     )
 
 

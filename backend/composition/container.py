@@ -1,8 +1,9 @@
 """Composition root: the ONLY place adapters are instantiated.
 
-B1: Settings only. B2 adds: SQLAlchemy engine/session factory + user
-repository, Argon2 hasher, JWT issuer, Redis refresh blacklist — all built
-here and nowhere else. dispose() closes Redis + the engine pool.
+B1: Settings only. B2: user repo, hasher, JWT issuer, Redis blacklist.
+B3: contract/field/notification/response/consent/decision/audit/voice repos
++ Redis cache (db 0). Later stages register Kafka/Celery/LLM/channel drivers
+here — never anywhere else. dispose() closes clients + the engine pool.
 """
 
 from dataclasses import dataclass
@@ -14,17 +15,37 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from backend.application.ports import (
+    AuditRepositoryPort,
+    CachePort,
+    ConsentRepositoryPort,
+    ContractRepositoryPort,
+    DecisionRepositoryPort,
+    FieldRepositoryPort,
+    NotificationRepositoryPort,
     PasswordHasherPort,
     RefreshBlacklistPort,
+    ResponseRepositoryPort,
     TokenIssuerPort,
     UserRepositoryPort,
+    VoiceRepositoryPort,
 )
 from backend.core.config import Settings
 from backend.core.logging import get_logger
 from backend.infrastructure.external.argon2_password_hasher import Argon2PasswordHasher
 from backend.infrastructure.external.jwt_token_issuer import JwtTokenIssuer
 from backend.infrastructure.external.redis_refresh_blacklist import RedisRefreshBlacklist
+from backend.infrastructure.repositories.redis_cache import RedisCache
+from backend.infrastructure.repositories.sqlalchemy_audit import SqlAlchemyAuditRepository
+from backend.infrastructure.repositories.sqlalchemy_consent import SqlAlchemyConsentRepository
+from backend.infrastructure.repositories.sqlalchemy_contract import SqlAlchemyContractRepository
+from backend.infrastructure.repositories.sqlalchemy_decision import SqlAlchemyDecisionRepository
+from backend.infrastructure.repositories.sqlalchemy_field import SqlAlchemyFieldRepository
+from backend.infrastructure.repositories.sqlalchemy_notification import (
+    SqlAlchemyNotificationRepository,
+)
+from backend.infrastructure.repositories.sqlalchemy_response import SqlAlchemyResponseRepository
 from backend.infrastructure.repositories.sqlalchemy_user import SqlAlchemyUserRepository
+from backend.infrastructure.repositories.sqlalchemy_voice import SqlAlchemyVoiceRepository
 
 logger = get_logger(__name__)
 
@@ -50,11 +71,22 @@ class Container:
     token_issuer: TokenIssuerPort
     refresh_blacklist: RefreshBlacklistPort
     redis_client: Redis
+    contract_repo: ContractRepositoryPort
+    field_repo: FieldRepositoryPort
+    notification_repo: NotificationRepositoryPort
+    response_repo: ResponseRepositoryPort
+    consent_repo: ConsentRepositoryPort
+    decision_repo: DecisionRepositoryPort
+    audit_repo: AuditRepositoryPort
+    voice_repo: VoiceRepositoryPort
+    cache: CachePort
+    cache_client: Redis
 
     async def dispose(self) -> None:
-        """Shutdown: close Redis client + engine pool (later stages add Kafka/Celery/LLM)."""
+        """Shutdown: close Redis clients + engine pool (later stages add Kafka/Celery/LLM)."""
         # redis-py ships no stubs for close(); Any-cast keeps mypy strict clean.
         cast(Any, self.redis_client).close()
+        cast(Any, self.cache_client).close()
         self.engine.dispose()
         logger.info("container_disposed")
 
@@ -63,6 +95,7 @@ def build_container(settings: Settings) -> Container:
     engine = _build_engine(settings)
     session_factory = sessionmaker(bind=engine, expire_on_commit=False)
     redis_client = Redis.from_url(settings.redis_queue_url, decode_responses=True)
+    cache_client = Redis.from_url(settings.redis_cache_url, decode_responses=True)
     return Container(
         settings=settings,
         engine=engine,
@@ -76,4 +109,14 @@ def build_container(settings: Settings) -> Container:
         ),
         refresh_blacklist=RedisRefreshBlacklist(redis_client),
         redis_client=redis_client,
+        contract_repo=SqlAlchemyContractRepository(session_factory),
+        field_repo=SqlAlchemyFieldRepository(session_factory),
+        notification_repo=SqlAlchemyNotificationRepository(session_factory),
+        response_repo=SqlAlchemyResponseRepository(session_factory),
+        consent_repo=SqlAlchemyConsentRepository(session_factory),
+        decision_repo=SqlAlchemyDecisionRepository(session_factory),
+        audit_repo=SqlAlchemyAuditRepository(session_factory),
+        voice_repo=SqlAlchemyVoiceRepository(session_factory),
+        cache=RedisCache(cache_client),
+        cache_client=cache_client,
     )

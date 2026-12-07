@@ -1,4 +1,4 @@
-"""Alembic environment: URL from Settings (DATABASE_URL[_OVERRIDE] or MYSQL_*).
+"""Alembic environment: URL from Settings (DATABASE_URL[_OVERRIDE] or POSTGRES_*).
 
 Runs from repo root (`python -m alembic -c backend/alembic.ini upgrade head`)
 or from backend/ (`python -m alembic upgrade head`). LLM token is never

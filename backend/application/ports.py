@@ -6,12 +6,22 @@ cross these boundaries — adapters translate them to domain exceptions.
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
 
-from backend.domain.entities import User
-from backend.domain.value_objects import Role, TenantId
+from backend.domain.entities import (
+    AgentDecision,
+    AuditLog,
+    Contract,
+    CustomerConsent,
+    CustomerResponse,
+    ExtractedField,
+    Notification,
+    User,
+    VoiceCall,
+)
+from backend.domain.value_objects import Channel, ContractStatus, Role, TenantId
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,3 +81,98 @@ class RefreshBlacklistPort(Protocol):
     def revoke(self, jti: str, ttl_seconds: int) -> None: ...
 
     def is_revoked(self, jti: str) -> bool: ...
+
+
+class ContractRepositoryPort(Protocol):
+    def create(self, contract: Contract) -> Contract: ...
+
+    def get_by_id(self, tenant_id: TenantId, contract_id: UUID) -> Contract | None: ...
+
+    def get_by_hash(self, tenant_id: TenantId, pdf_sha256: str) -> Contract | None: ...
+
+    def list_by_tenant(
+        self,
+        tenant_id: TenantId,
+        *,
+        status: ContractStatus | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[Contract]: ...
+
+    def update(self, contract: Contract) -> Contract: ...
+
+
+class FieldRepositoryPort(Protocol):
+    def create(self, field: ExtractedField) -> ExtractedField: ...
+
+    def get_by_id(self, field_id: UUID) -> ExtractedField | None: ...
+
+    def list_by_contract(self, contract_id: UUID) -> list[ExtractedField]: ...
+
+    def update(self, field: ExtractedField) -> ExtractedField: ...
+
+
+class NotificationRepositoryPort(Protocol):
+    def create(self, notification: Notification) -> Notification: ...
+
+    def get_by_id(self, notification_id: UUID) -> Notification | None: ...
+
+    def find_by_unique_key(
+        self, contract_id: UUID, template: str, scheduled_date: date
+    ) -> Notification | None: ...
+
+    def upsert(self, notification: Notification) -> Notification: ...
+
+    def list_by_contract(self, contract_id: UUID) -> list[Notification]: ...
+
+    def update(self, notification: Notification) -> Notification: ...
+
+
+class ResponseRepositoryPort(Protocol):
+    def create(self, response: CustomerResponse) -> CustomerResponse: ...
+
+    def list_by_contract(self, contract_id: UUID) -> list[CustomerResponse]: ...
+
+
+class ConsentRepositoryPort(Protocol):
+    def create(self, consent: CustomerConsent) -> CustomerConsent: ...
+
+    def get_active(self, contract_id: UUID, channel: Channel) -> CustomerConsent | None: ...
+
+    def list_by_contract(self, contract_id: UUID) -> list[CustomerConsent]: ...
+
+    def update(self, consent: CustomerConsent) -> CustomerConsent: ...
+
+
+class DecisionRepositoryPort(Protocol):
+    def create(self, decision: AgentDecision) -> AgentDecision: ...
+
+    def list_by_contract(self, contract_id: UUID) -> list[AgentDecision]: ...
+
+    def list_recent(self, tenant_id: TenantId, limit: int = 50) -> list[AgentDecision]: ...
+
+
+class AuditRepositoryPort(Protocol):
+    def create(self, entry: AuditLog) -> AuditLog: ...
+
+    def list_by_tenant(
+        self, tenant_id: TenantId, *, limit: int = 100, offset: int = 0
+    ) -> list[AuditLog]: ...
+
+    def list_by_entity(self, entity: str, entity_id: UUID) -> list[AuditLog]: ...
+
+
+class VoiceRepositoryPort(Protocol):
+    def create(self, call: VoiceCall) -> VoiceCall: ...
+
+    def get_by_call_id(self, call_id: str) -> VoiceCall | None: ...
+
+    def list_by_contract(self, contract_id: UUID) -> list[VoiceCall]: ...
+
+
+class CachePort(Protocol):
+    def get(self, key: str) -> str | None: ...
+
+    def set(self, key: str, value: str, ttl_seconds: int) -> None: ...
+
+    def delete(self, key: str) -> None: ...

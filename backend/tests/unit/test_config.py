@@ -23,15 +23,15 @@ def test_fake_adapter_without_token_is_allowed() -> None:
     assert settings.llm_adapter == "fake"
 
 
-def test_database_url_defaults_to_mysql_with_quoted_password() -> None:
+def test_database_url_defaults_to_postgres_with_quoted_password() -> None:
     settings = Settings(
         _env_file=None,  # type: ignore[call-arg]
         llm_adapter="fake",
-        mysql_password="p@ss:word",
+        postgres_password="p@ss:word",
     )
-    assert settings.database_url.startswith("mysql+pymysql://contract_agent:")
+    assert settings.database_url.startswith("postgresql+psycopg://contract_agent:")
     assert "p%40ss%3Aword" in settings.database_url
-    assert settings.database_url.endswith("@localhost:3306/contract_agent")
+    assert settings.database_url.endswith("@localhost:5432/contract_agent")
 
 
 def test_database_url_override_wins() -> None:

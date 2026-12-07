@@ -42,12 +42,12 @@ class Settings(BaseSettings):
     jwt_access_token_expire_minutes: int = 15
     jwt_refresh_token_expire_days: int = 7
 
-    # --- MySQL ---
-    mysql_host: str = "localhost"
-    mysql_port: int = 3306
-    mysql_user: str = "contract_agent"
-    mysql_password: str = "change-me-dev-password"
-    mysql_database: str = "contract_agent"
+    # --- Postgres ---
+    postgres_host: str = "localhost"
+    postgres_port: int = 5432
+    postgres_user: str = "contract_agent"
+    postgres_password: str = "change-me-dev-password"
+    postgres_database: str = "contract_agent"
     # Full DSN override (tests/Alembic: sqlite). Env: DATABASE_URL_OVERRIDE.
     database_url_override: str = ""
 
@@ -115,6 +115,16 @@ class Settings(BaseSettings):
             )
         if not 0.0 <= self.prompt_ab_split <= 1.0:
             raise ValueError(f"PROMPT_AB_SPLIT must be within [0, 1], got {self.prompt_ab_split}")
+        if self.encryption_key:
+            from cryptography.fernet import Fernet
+
+            try:
+                Fernet(self.encryption_key.encode("utf-8"))
+            except ValueError as exc:
+                raise ValueError(
+                    "ENCRYPTION_KEY is not a valid Fernet key "
+                    "(generate one with Fernet.generate_key())"
+                ) from exc
         return self
 
     @property
@@ -123,13 +133,13 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self) -> str:
-        """SQLAlchemy DSN: DATABASE_URL_OVERRIDE wins, else MySQL from MYSQL_*."""
+        """SQLAlchemy DSN: DATABASE_URL_OVERRIDE wins, else Postgres from POSTGRES_*."""
         if self.database_url_override:
             return self.database_url_override
-        password = quote(self.mysql_password, safe="")
+        password = quote(self.postgres_password, safe="")
         return (
-            f"mysql+pymysql://{self.mysql_user}:{password}"
-            f"@{self.mysql_host}:{self.mysql_port}/{self.mysql_database}"
+            f"postgresql+psycopg://{self.postgres_user}:{password}"
+            f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_database}"
         )
 
 

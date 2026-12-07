@@ -1,7 +1,7 @@
 """Health probes, mounted at the ROOT (not /api/v1) per the B1 gate URLs.
 
 B1 probes are TCP-socket reachability checks (no client libraries yet):
-mysql/redis/kafka/smtp flags turn True once the Docker services are up.
+db/redis/kafka/smtp flags turn True once the Docker services are up.
 Later stages replace each shallow probe with a real client check behind the
 component, keeping these exact response shapes.
 """
@@ -55,7 +55,7 @@ def _components(settings: Settings) -> dict[str, bool]:
     redis_host, redis_port = _host_port_from_url(settings.redis_cache_url, 6379)
     kafka_host, kafka_port = _host_port_from_brokers(settings.kafka_bootstrap_servers)
     return {
-        "db": _tcp_reachable(settings.mysql_host, settings.mysql_port),
+        "db": _tcp_reachable(settings.postgres_host, settings.postgres_port),
         "redis": _tcp_reachable(redis_host, redis_port),
         "kafka": _tcp_reachable(kafka_host, kafka_port),
         "smtp": _tcp_reachable(settings.email_host, settings.email_port),
@@ -83,7 +83,7 @@ def readyz(settings: Annotated[Settings, Depends(get_settings)]) -> dict[str, An
 
 @router.get("/health/db")
 def health_db(settings: Annotated[Settings, Depends(get_settings)]) -> dict[str, Any]:
-    ok = _tcp_reachable(settings.mysql_host, settings.mysql_port)
+    ok = _tcp_reachable(settings.postgres_host, settings.postgres_port)
     return {"db": ok, "status": _status(ok)}
 
 

@@ -22,7 +22,7 @@ REDACT_FIELDS: frozenset[str] = frozenset(
         "authorization",
         "opencode_api_token",
         "jwt_secret_key",
-        "mysql_password",
+        "postgres_password",
         "encryption_key",
     }
 )

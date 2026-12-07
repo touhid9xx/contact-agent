@@ -1,0 +1,142 @@
+"""SQLAlchemy notification repository (idempotent unique key, optimistic lock)."""
+
+from collections.abc import Callable
+from dataclasses import replace
+from datetime import date, datetime
+from uuid import UUID
+
+from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, UniqueConstraint, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Mapped, Session, mapped_column
+from sqlalchemy.orm.exc import StaleDataError
+from sqlalchemy.types import Uuid
+
+from backend.domain.entities import Notification
+from backend.domain.exceptions import ConflictError, ResourceNotFoundError
+from backend.domain.value_objects import Channel, NotificationStatus
+from backend.infrastructure.repositories.base import Base, as_utc
+
+
+class NotificationModel(Base):
+    __tablename__ = "notification"
+    __table_args__ = (
+        UniqueConstraint(
+            "contract_id",
+            "template",
+            "scheduled_date",
+            name="uq_notification_contract_template_date",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    contract_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("contract.id"), nullable=False, index=True
+    )
+    template: Mapped[str] = mapped_column(String(20), nullable=False)
+    channel: Mapped[str] = mapped_column(String(20), nullable=False)
+    scheduled_date: Mapped[date] = mapped_column(Date, nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default=NotificationStatus.SCHEDULED.value
+    )
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+    __mapper_args__ = {"version_id_col": version}
+
+
+def _to_entity(model: NotificationModel) -> Notification:
+    return Notification(
+        id=model.id,
+        contract_id=model.contract_id,
+        template=model.template,
+        channel=Channel(model.channel),
+        scheduled_date=model.scheduled_date,
+        status=NotificationStatus(model.status),
+        sent_at=as_utc(model.sent_at),
+        version=model.version,
+    )
+
+
+class SqlAlchemyNotificationRepository:
+    def __init__(self, session_factory: Callable[[], Session]) -> None:
+        self._session_factory = session_factory
+
+    def create(self, notification: Notification) -> Notification:
+        model = NotificationModel(
+            id=notification.id,
+            contract_id=notification.contract_id,
+            template=notification.template,
+            channel=notification.channel.value,
+            scheduled_date=notification.scheduled_date,
+            status=notification.status.value,
+            sent_at=notification.sent_at,
+            version=notification.version,
+        )
+        try:
+            with self._session_factory() as session:
+                session.add(model)
+                session.commit()
+        except IntegrityError as exc:
+            raise ConflictError("notification already exists for contract/template/date") from exc
+        return notification
+
+    def get_by_id(self, notification_id: UUID) -> Notification | None:
+        with self._session_factory() as session:
+            model = session.get(NotificationModel, notification_id)
+        return _to_entity(model) if model is not None else None
+
+    def find_by_unique_key(
+        self, contract_id: UUID, template: str, scheduled_date: date
+    ) -> Notification | None:
+        with self._session_factory() as session:
+            model = session.scalar(
+                select(NotificationModel).where(
+                    NotificationModel.contract_id == contract_id,
+                    NotificationModel.template == template,
+                    NotificationModel.scheduled_date == scheduled_date,
+                )
+            )
+        return _to_entity(model) if model is not None else None
+
+    def upsert(self, notification: Notification) -> Notification:
+        """Idempotent insert on (contract_id, template, scheduled_date)."""
+        existing = self.find_by_unique_key(
+            notification.contract_id, notification.template, notification.scheduled_date
+        )
+        if existing is not None:
+            return existing
+        try:
+            return self.create(notification)
+        except ConflictError:
+            raced = self.find_by_unique_key(
+                notification.contract_id, notification.template, notification.scheduled_date
+            )
+            if raced is not None:
+                return raced
+            raise
+
+    def list_by_contract(self, contract_id: UUID) -> list[Notification]:
+        with self._session_factory() as session:
+            models = session.scalars(
+                select(NotificationModel)
+                .where(NotificationModel.contract_id == contract_id)
+                .order_by(NotificationModel.scheduled_date.asc())
+            ).all()
+        return [_to_entity(model) for model in models]
+
+    def update(self, notification: Notification) -> Notification:
+        try:
+            with self._session_factory() as session:
+                model = session.get(NotificationModel, notification.id)
+                if model is None:
+                    raise ResourceNotFoundError("notification not found")
+                if model.version != notification.version:
+                    raise ConflictError("notification was modified concurrently; reload and retry")
+                model.channel = notification.channel.value
+                model.status = notification.status.value
+                model.sent_at = notification.sent_at
+                session.commit()
+                new_version = model.version
+        except StaleDataError as exc:
+            raise ConflictError("notification was modified concurrently; reload and retry") from exc
+        return replace(notification, version=new_version)
