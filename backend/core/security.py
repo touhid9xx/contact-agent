@@ -1,7 +1,8 @@
 """Argon2id password hashing + JWT helpers (completed in B2).
 
-B1 provides working primitives only: hash/verify and access/refresh token
-mint+decode. Login/refresh-rotation/RBAC/rate-limit land in B2.
+B1 primitives (hash/verify, basic mint/decode) remain for compatibility;
+create_token() is the full-claims mint used by the B2 token issuer adapter:
+{sub, tenant_id, role, type, jti, iat, exp}.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -53,6 +54,29 @@ def create_refresh_token(
         "type": "refresh",
         "iat": now,
         "exp": now + timedelta(days=expires_days),
+        "jti": uuid4().hex,
+    }
+    return str(jwt.encode(payload, secret_key, algorithm=algorithm))
+
+
+def create_token(
+    *,
+    subject: str,
+    tenant_id: str,
+    role: str,
+    token_type: str,
+    secret_key: str,
+    algorithm: str = "HS256",
+    expires_seconds: int,
+) -> str:
+    now = datetime.now(UTC)
+    payload = {
+        "sub": subject,
+        "tenant_id": tenant_id,
+        "role": role,
+        "type": token_type,
+        "iat": now,
+        "exp": now + timedelta(seconds=expires_seconds),
         "jti": uuid4().hex,
     }
     return str(jwt.encode(payload, secret_key, algorithm=algorithm))

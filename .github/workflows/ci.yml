@@ -22,7 +22,11 @@ jobs:
       # would not discover backend/pyproject.toml (see agent.md, contradiction 5).
       - name: Mypy strict
         run: mypy --config-file backend/pyproject.toml backend
-      - name: Unit tests (B1 scope; coverage gate activates at B3)
-        run: pytest backend/tests/unit -q
+      - name: Tests + coverage gate (>= 85%)
+        run: pytest backend/tests -q --cov=backend --cov-fail-under=85
+      - name: Alembic round-trip (SQLite smoke)
+        env:
+          DATABASE_URL: sqlite:///./ci-migration.db
+        run: python -m alembic -c backend/alembic.ini upgrade head
       - name: Docker Compose config
         run: docker compose config -q

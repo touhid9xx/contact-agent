@@ -1,15 +1,32 @@
-"""Dependency providers: read from app.state.container, NEVER construct.
+"""Dependency providers: read from app.state.container, NEVER construct adapters.
 
-The Container type is imported for typing only (TYPE_CHECKING). Concrete
-adapters are built exclusively in composition/ (SPE); this module must never
-import backend.infrastructure.
+Container type is TYPE_CHECKING-only (B1 pattern). Port/use-case/entity types
+are runtime imports (interfaces -> application/domain is the legal direction)
+because FastAPI resolves Depends parameter annotations at runtime.
+Use-case objects are assembled here from container-held ports (application
+objects, not infrastructure) — concrete adapters come only from composition.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Annotated, cast
 
-from fastapi import Request
+from fastapi import Depends, Header, Request
+
+from backend.application.ports import (
+    PasswordHasherPort,
+    RefreshBlacklistPort,
+    TokenIssuerPort,
+    UserRepositoryPort,
+)
+from backend.application.use_cases.login_user import LoginUser
+from backend.application.use_cases.logout_user import LogoutUser
+from backend.application.use_cases.refresh_token import RefreshToken
+from backend.application.use_cases.register_user import RegisterUser
+from backend.domain.entities import User
+from backend.domain.exceptions import AuthenticationError, PolicyViolationError
+from backend.domain.value_objects import Role
 
 if TYPE_CHECKING:
     from backend.composition.container import Container
@@ -25,3 +42,85 @@ def get_container(request: Request) -> Container:
 
 def get_settings(request: Request) -> Settings:
     return get_container(request).settings
+
+
+def get_user_repository(request: Request) -> UserRepositoryPort:
+    return get_container(request).user_repo
+
+
+def get_password_hasher(request: Request) -> PasswordHasherPort:
+    return get_container(request).password_hasher
+
+
+def get_token_issuer(request: Request) -> TokenIssuerPort:
+    return get_container(request).token_issuer
+
+
+def get_refresh_blacklist(request: Request) -> RefreshBlacklistPort:
+    return get_container(request).refresh_blacklist
+
+
+def get_register_user(
+    user_repo: Annotated[UserRepositoryPort, Depends(get_user_repository)],
+    password_hasher: Annotated[PasswordHasherPort, Depends(get_password_hasher)],
+) -> RegisterUser:
+    return RegisterUser(user_repo=user_repo, password_hasher=password_hasher)
+
+
+def get_login_user(
+    user_repo: Annotated[UserRepositoryPort, Depends(get_user_repository)],
+    password_hasher: Annotated[PasswordHasherPort, Depends(get_password_hasher)],
+    token_issuer: Annotated[TokenIssuerPort, Depends(get_token_issuer)],
+) -> LoginUser:
+    return LoginUser(
+        user_repo=user_repo, password_hasher=password_hasher, token_issuer=token_issuer
+    )
+
+
+def get_refresh_token_use_case(
+    user_repo: Annotated[UserRepositoryPort, Depends(get_user_repository)],
+    token_issuer: Annotated[TokenIssuerPort, Depends(get_token_issuer)],
+    refresh_blacklist: Annotated[RefreshBlacklistPort, Depends(get_refresh_blacklist)],
+) -> RefreshToken:
+    return RefreshToken(
+        user_repo=user_repo, token_issuer=token_issuer, refresh_blacklist=refresh_blacklist
+    )
+
+
+def get_logout_user(
+    token_issuer: Annotated[TokenIssuerPort, Depends(get_token_issuer)],
+    refresh_blacklist: Annotated[RefreshBlacklistPort, Depends(get_refresh_blacklist)],
+) -> LogoutUser:
+    return LogoutUser(token_issuer=token_issuer, refresh_blacklist=refresh_blacklist)
+
+
+def get_current_user(
+    token_issuer: Annotated[TokenIssuerPort, Depends(get_token_issuer)],
+    user_repo: Annotated[UserRepositoryPort, Depends(get_user_repository)],
+    authorization: Annotated[str | None, Header()] = None,
+) -> User:
+    if not authorization or not authorization.startswith("Bearer "):
+        raise AuthenticationError("missing bearer token")
+    token = authorization.removeprefix("Bearer ").strip()
+    if not token:
+        raise AuthenticationError("missing bearer token")
+    claims = token_issuer.decode_access_token(token)
+    user = user_repo.get_by_id(claims.tenant_id, claims.subject)
+    if user is None or not user.is_active:
+        raise AuthenticationError("invalid or inactive user")
+    return user
+
+
+def require_roles(*roles: Role) -> Callable[[User], User]:
+    allowed = frozenset(roles)
+
+    def _checker(user: Annotated[User, Depends(get_current_user)]) -> User:
+        if user.role not in allowed:
+            raise PolicyViolationError("insufficient role for this operation")
+        return user
+
+    return _checker
+
+
+require_admin = require_roles(Role.ADMIN)
+require_operator = require_roles(Role.ADMIN, Role.OPERATOR)

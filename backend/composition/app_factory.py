@@ -7,6 +7,8 @@ from prometheus_fastapi_instrumentator import Instrumentator
 from backend.composition.lifespan import lifespan
 from backend.core.config import Settings
 from backend.core.logging import configure_logging
+from backend.interfaces.api.v1.routes_auth import limiter as auth_limiter
+from backend.interfaces.api.v1.routes_auth import router as auth_router
 from backend.interfaces.api.v1.routes_health import router as health_router
 from backend.interfaces.errors import register_exception_handlers
 from backend.interfaces.middleware.request_id import RequestIdMiddleware
@@ -22,14 +24,16 @@ def create_app(settings: Settings) -> FastAPI:
     # Origins are locked to configuration (never "*" outside dev defaults).
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.cors_origins,
+        allow_origins=settings.cors_origin_list,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
 
     register_exception_handlers(app)
+    app.state.limiter = auth_limiter
     app.include_router(health_router)
+    app.include_router(auth_router, prefix=settings.api_v1_prefix)
 
     Instrumentator().instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 

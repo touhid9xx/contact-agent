@@ -7,9 +7,9 @@ once via pydantic-settings. `.env` is resolved relative to the repo root
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from urllib.parse import quote
 
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -31,7 +31,10 @@ class Settings(BaseSettings):
     app_env: str = "dev"
     app_debug: bool = False
     api_v1_prefix: str = "/api/v1"
-    cors_origins: list[str] = ["http://localhost:3000"]
+    # Raw comma-separated env value; see cors_origin_list property. A list[str]
+    # field would make pydantic-settings JSON-parse the env var and crash on
+    # the documented comma form (proven in B2 pre-check).
+    cors_origins: str = "http://localhost:3000"
 
     # --- JWT (completed in B2) ---
     jwt_secret_key: str = "dev-only-change-me"
@@ -45,6 +48,8 @@ class Settings(BaseSettings):
     mysql_user: str = "contract_agent"
     mysql_password: str = "change-me-dev-password"
     mysql_database: str = "contract_agent"
+    # Full DSN override (tests/Alembic: sqlite). Env: DATABASE_URL_OVERRIDE.
+    database_url_override: str = ""
 
     # --- Redis (db 0 cache, db 1 Celery results) ---
     redis_cache_url: str = "redis://localhost:6379/0"
@@ -94,13 +99,6 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://opencode.ai/inference/openai/v1"
     llm_adapter: str = "opencode"
 
-    @field_validator("cors_origins", mode="before")
-    @classmethod
-    def _split_cors_origins(cls, value: Any) -> Any:
-        if isinstance(value, str):
-            return [origin.strip() for origin in value.split(",") if origin.strip()]
-        return value
-
     @model_validator(mode="after")
     def _validate_llm_config(self) -> "Settings":
         adapter = self.llm_adapter.strip().lower()
@@ -118,6 +116,21 @@ class Settings(BaseSettings):
         if not 0.0 <= self.prompt_ab_split <= 1.0:
             raise ValueError(f"PROMPT_AB_SPLIT must be within [0, 1], got {self.prompt_ab_split}")
         return self
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def database_url(self) -> str:
+        """SQLAlchemy DSN: DATABASE_URL_OVERRIDE wins, else MySQL from MYSQL_*."""
+        if self.database_url_override:
+            return self.database_url_override
+        password = quote(self.mysql_password, safe="")
+        return (
+            f"mysql+pymysql://{self.mysql_user}:{password}"
+            f"@{self.mysql_host}:{self.mysql_port}/{self.mysql_database}"
+        )
 
 
 @lru_cache(maxsize=1)

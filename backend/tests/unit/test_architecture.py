@@ -166,7 +166,10 @@ def test_core_is_a_leaf_layer() -> None:
 def test_only_composition_imports_infrastructure() -> None:
     offenders: list[str] = []
     for path in _source_files():
-        if _layer_of(path) == "composition":
+        # composition wires infrastructure; infrastructure may import itself;
+        # alembic/env.py is migration TOOLING (imports models for metadata),
+        # not runtime wiring — same exemption class as tests/.
+        if _layer_of(path) in {"composition", "infrastructure", "alembic"}:
             continue
         for module in sorted(_imports_of(path)):
             if module.startswith("backend.infrastructure"):

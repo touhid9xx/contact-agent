@@ -7,11 +7,14 @@ Stack traces are never leaked; unexpected exceptions are logged server-side.
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from slowapi.errors import RateLimitExceeded
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from backend.core.logging import get_logger, request_id_ctx
 from backend.domain.exceptions import (
+    AuthenticationError,
     ComplianceError,
+    ConflictError,
     DomainError,
     EscalationError,
     EventStreamError,
@@ -34,6 +37,8 @@ _DOMAIN_ERROR_MAP: tuple[tuple[type[DomainError], int, str], ...] = (
     (NotificationError, 502, "NOTIFICATION_ERROR"),
     (EscalationError, 500, "ESCALATION_ERROR"),
     (EventStreamError, 502, "EVENT_STREAM_ERROR"),
+    (AuthenticationError, 401, "UNAUTHORIZED"),
+    (ConflictError, 409, "CONFLICT"),
 )
 
 _HTTP_CODE_MAP: dict[int, str] = {
@@ -88,6 +93,10 @@ async def _validation_handler(request: Request, exc: RequestValidationError) -> 
     return _envelope(request, 422, "VALIDATION_ERROR", "Request validation failed")
 
 
+async def _rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+    return _envelope(request, 429, "RATE_LIMITED", "Rate limit exceeded")
+
+
 async def _unhandled_handler(request: Request, exc: Exception) -> JSONResponse:
     logger.error("unhandled_exception", error_type=type(exc).__name__)
     return _envelope(request, 500, "INTERNAL_ERROR", "Internal server error")
@@ -97,4 +106,5 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(DomainError, _domain_error_handler)  # type: ignore[arg-type]
     app.add_exception_handler(StarletteHTTPException, _http_exception_handler)  # type: ignore[arg-type]
     app.add_exception_handler(RequestValidationError, _validation_handler)  # type: ignore[arg-type]
+    app.add_exception_handler(RateLimitExceeded, _rate_limit_handler)  # type: ignore[arg-type]
     app.add_exception_handler(Exception, _unhandled_handler)

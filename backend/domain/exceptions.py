@@ -39,3 +39,11 @@ class ComplianceError(DomainError):
 
 class EventStreamError(DomainError):
     """Event publication/consumption failed."""
+
+
+class AuthenticationError(DomainError):
+    """Credentials or token are invalid/expired/revoked (added in B2)."""
+
+
+class ConflictError(DomainError):
+    """Operation conflicts with existing state, e.g. duplicate email (added in B2)."""

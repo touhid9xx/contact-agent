@@ -26,6 +26,8 @@ dependencies = [
     "passlib[argon2]==1.7.4",
     "httpx==0.28.1",
     "structlog==24.4.0",
+    "slowapi==0.1.9",
+    "email-validator==2.2.0",
 ]
 
 [project.optional-dependencies]
@@ -37,6 +39,7 @@ dev = [
     "mypy==1.14.1",
     "bandit==1.7.10",
     "pre-commit==4.0.1",
+    "fakeredis==2.26.0",
 ]
 
 # `backend` IS the top-level package and lives in this directory, so all
