@@ -19,6 +19,7 @@ _NOTIFICATIONS_SENT_TOTAL = Counter(
     "Notifications by channel and terminal status",
     labelnames=("channel", "status"),
 )
+_ESCALATIONS_TOTAL = Counter("escalations_total", "Escalations triggered (14-day silence)")
 
 
 class PrometheusMetrics:
@@ -28,3 +29,6 @@ class PrometheusMetrics:
 
     def record_notification(self, channel: str, status: str) -> None:
         _NOTIFICATIONS_SENT_TOTAL.labels(channel=channel, status=status).inc()
+
+    def record_escalation(self) -> None:
+        _ESCALATIONS_TOTAL.inc()

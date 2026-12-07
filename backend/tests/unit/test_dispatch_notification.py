@@ -59,6 +59,9 @@ class FakeMetrics:
     def record_notification(self, channel: str, status: str) -> None:
         self.notifications.append((channel, status))
 
+    def record_escalation(self) -> None:
+        return None
+
 
 class FakeEventBus:
     def __init__(self) -> None:
@@ -100,6 +103,11 @@ class FakeNotificationRepo:
     def list_by_contract(self, contract_id: UUID) -> list[Notification]:
         return [self._notification] if self._notification.contract_id == contract_id else []
 
+    def list_by_status(
+        self, status: NotificationStatus, *, limit: int = 100, offset: int = 0
+    ) -> list[Notification]:
+        return [self._notification] if self._notification.status is status else []
+
     def list_by_tenant(
         self,
         tenant_id: TenantId,
@@ -135,6 +143,9 @@ class FakeContractRepo:
         if tenant_id == self._contract.tenant_id and contract_id == self._contract.id:
             return self._contract
         return None
+
+    def get_by_id_any_tenant(self, contract_id: UUID) -> Contract | None:
+        return self._contract if contract_id == self._contract.id else None
 
     def get_by_hash(self, tenant_id: TenantId, pdf_sha256: str) -> Contract | None:
         if tenant_id == self._contract.tenant_id and pdf_sha256 == self._contract.pdf_sha256:

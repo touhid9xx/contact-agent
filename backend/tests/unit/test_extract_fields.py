@@ -39,6 +39,9 @@ class FakeContractRepo:
             return self._contract
         return None
 
+    def get_by_id_any_tenant(self, contract_id: UUID) -> Contract | None:
+        return self._contract if contract_id == self._contract.id else None
+
     def list_by_status(
         self, status: ContractStatus, *, limit: int = 100, offset: int = 0
     ) -> list[Contract]:
@@ -115,6 +118,9 @@ class FakeMetrics:
 
     def record_notification(self, channel: str, status: str) -> None:
         self.notifications.append((channel, status))
+
+    def record_escalation(self) -> None:
+        return None
 
 
 def _contract() -> Contract:

@@ -16,15 +16,18 @@ from fastapi import Depends, Header, Request
 
 from backend.application.ports import (
     AuditRepositoryPort,
+    CachePort,
     ChannelRegistryPort,
     ConsentRepositoryPort,
     ContractRepositoryPort,
+    EscalationRepositoryPort,
     EventBusPort,
     FieldRepositoryPort,
     NotificationRepositoryPort,
     PasswordHasherPort,
     PdfStoragePort,
     RefreshBlacklistPort,
+    ResponseRepositoryPort,
     TemplateRendererPort,
     TokenIssuerPort,
     UserRepositoryPort,
@@ -39,8 +42,11 @@ from backend.application.use_cases.logout_user import LogoutUser
 from backend.application.use_cases.refresh_token import RefreshToken
 from backend.application.use_cases.register_user import RegisterUser
 from backend.application.use_cases.reject_extraction import RejectExtraction
+from backend.application.use_cases.resolve_escalation import ResolveEscalation
 from backend.application.use_cases.review_field import ReviewField
 from backend.application.use_cases.schedule_reminders import ScheduleReminders
+from backend.application.use_cases.track_response import TrackResponse
+from backend.application.use_cases.trigger_escalation import TriggerEscalations
 from backend.application.use_cases.upload_contract import UploadContract
 from backend.domain.entities import User
 from backend.domain.exceptions import AuthenticationError, PolicyViolationError
@@ -303,4 +309,64 @@ def get_schedule_reminders(
         contract_repo=contract_repo,
         consent_repo=consent_repo,
         notification_repo=notification_repo,
+    )
+
+
+def get_cache(request: Request) -> CachePort:
+    return get_container(request).cache
+
+
+def get_response_repository(request: Request) -> ResponseRepositoryPort:
+    return get_container(request).response_repo
+
+
+def get_escalation_repository(request: Request) -> EscalationRepositoryPort:
+    return get_container(request).escalation_repo
+
+
+def get_track_response(
+    contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    response_repo: Annotated[ResponseRepositoryPort, Depends(get_response_repository)],
+    consent_repo: Annotated[ConsentRepositoryPort, Depends(get_consent_repository)],
+    audit_repo: Annotated[AuditRepositoryPort, Depends(get_audit_repository)],
+    event_bus: Annotated[EventBusPort, Depends(get_event_bus)],
+) -> TrackResponse:
+    return TrackResponse(
+        contract_repo=contract_repo,
+        response_repo=response_repo,
+        consent_repo=consent_repo,
+        audit_repo=audit_repo,
+        event_bus=event_bus,
+    )
+
+
+def get_trigger_escalations(
+    request: Request,
+    contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    notification_repo: Annotated[NotificationRepositoryPort, Depends(get_notification_repository)],
+    response_repo: Annotated[ResponseRepositoryPort, Depends(get_response_repository)],
+    escalation_repo: Annotated[EscalationRepositoryPort, Depends(get_escalation_repository)],
+    audit_repo: Annotated[AuditRepositoryPort, Depends(get_audit_repository)],
+    event_bus: Annotated[EventBusPort, Depends(get_event_bus)],
+) -> TriggerEscalations:
+    container = get_container(request)
+    return TriggerEscalations(
+        contract_repo=contract_repo,
+        notification_repo=notification_repo,
+        response_repo=response_repo,
+        escalation_repo=escalation_repo,
+        audit_repo=audit_repo,
+        event_bus=event_bus,
+        metrics=container.metrics,
+        response_window_days=container.settings.escalation_response_window_days,
+    )
+
+
+def get_resolve_escalation(
+    escalation_repo: Annotated[EscalationRepositoryPort, Depends(get_escalation_repository)],
+    contract_repo: Annotated[ContractRepositoryPort, Depends(get_contract_repository)],
+    audit_repo: Annotated[AuditRepositoryPort, Depends(get_audit_repository)],
+) -> ResolveEscalation:
+    return ResolveEscalation(
+        escalation_repo=escalation_repo, contract_repo=contract_repo, audit_repo=audit_repo
     )

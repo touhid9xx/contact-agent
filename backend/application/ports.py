@@ -16,6 +16,7 @@ from backend.domain.entities import (
     Contract,
     CustomerConsent,
     CustomerResponse,
+    Escalation,
     ExtractedField,
     Notification,
     User,
@@ -24,6 +25,7 @@ from backend.domain.entities import (
 from backend.domain.value_objects import (
     Channel,
     ContractStatus,
+    EscalationStatus,
     ExtractionMethod,
     FieldName,
     NotificationStatus,
@@ -96,6 +98,10 @@ class ContractRepositoryPort(Protocol):
 
     def get_by_id(self, tenant_id: TenantId, contract_id: UUID) -> Contract | None: ...
 
+    def get_by_id_any_tenant(self, contract_id: UUID) -> Contract | None:
+        """System-context lookup (webhook/scheduler — no tenant filter)."""
+        ...
+
     def get_by_hash(self, tenant_id: TenantId, pdf_sha256: str) -> Contract | None: ...
 
     def list_by_tenant(
@@ -163,6 +169,12 @@ class NotificationRepositoryPort(Protocol):
 
     def daily_counts(self, tenant_id: TenantId, *, since: date) -> list[tuple[date, str, int]]: ...
 
+    def list_by_status(
+        self, status: NotificationStatus, *, limit: int = 100, offset: int = 0
+    ) -> list[Notification]:
+        """System-wide scan (escalation tracker only — no tenant filter)."""
+        ...
+
     def update(self, notification: Notification) -> Notification: ...
 
 
@@ -213,6 +225,8 @@ class CachePort(Protocol):
 
     def set(self, key: str, value: str, ttl_seconds: int) -> None: ...
 
+    def set_if_absent(self, key: str, value: str, ttl_seconds: int) -> bool: ...
+
     def delete(self, key: str) -> None: ...
 
 
@@ -253,6 +267,31 @@ class MetricsPort(Protocol):
     def record_extraction(self, confidence: float) -> None: ...
 
     def record_notification(self, channel: str, status: str) -> None: ...
+
+    def record_escalation(self) -> None: ...
+
+
+class EscalationRepositoryPort(Protocol):
+    def create(self, escalation: Escalation) -> Escalation: ...
+
+    def get_by_id(self, escalation_id: UUID) -> Escalation | None: ...
+
+    def get_open(self, contract_id: UUID) -> Escalation | None: ...
+
+    def list_by_tenant(
+        self,
+        tenant_id: TenantId,
+        *,
+        status: EscalationStatus | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[Escalation]: ...
+
+    def count_by_tenant(
+        self, tenant_id: TenantId, *, status: EscalationStatus | None = None
+    ) -> int: ...
+
+    def update(self, escalation: Escalation) -> Escalation: ...
 
 
 @dataclass(frozen=True, slots=True)

@@ -102,6 +102,8 @@ class Settings(BaseSettings):
     skip_virus_scan: bool = True
     upload_max_bytes: int = 10485760
 
+    webhook_secret: str = ""
+
     # --- LLM (OpenCode, OpenAI-compatible; adapter lands in B9) ---
     opencode_api_token: SecretStr = SecretStr("")
     llm_model: str = "deepseek-v4.1-flash-free"

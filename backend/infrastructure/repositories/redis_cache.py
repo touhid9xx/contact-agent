@@ -16,5 +16,9 @@ class RedisCache:
     def set(self, key: str, value: str, ttl_seconds: int) -> None:
         self._client.set(f"{_KEY_PREFIX}{key}", value, ex=max(1, ttl_seconds))
 
+    def set_if_absent(self, key: str, value: str, ttl_seconds: int) -> bool:
+        result = self._client.set(f"{_KEY_PREFIX}{key}", value, nx=True, ex=max(1, ttl_seconds))
+        return bool(result)
+
     def delete(self, key: str) -> None:
         self._client.delete(f"{_KEY_PREFIX}{key}")

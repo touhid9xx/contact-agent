@@ -22,6 +22,7 @@ from backend.application.ports import (
     ConsentRepositoryPort,
     ContractRepositoryPort,
     DecisionRepositoryPort,
+    EscalationRepositoryPort,
     EventBusPort,
     ExtractionPort,
     FieldRepositoryPort,
@@ -58,6 +59,7 @@ from backend.infrastructure.repositories.sqlalchemy_audit import SqlAlchemyAudit
 from backend.infrastructure.repositories.sqlalchemy_consent import SqlAlchemyConsentRepository
 from backend.infrastructure.repositories.sqlalchemy_contract import SqlAlchemyContractRepository
 from backend.infrastructure.repositories.sqlalchemy_decision import SqlAlchemyDecisionRepository
+from backend.infrastructure.repositories.sqlalchemy_escalation import SqlAlchemyEscalationRepository
 from backend.infrastructure.repositories.sqlalchemy_field import SqlAlchemyFieldRepository
 from backend.infrastructure.repositories.sqlalchemy_notification import (
     SqlAlchemyNotificationRepository,
@@ -101,6 +103,7 @@ class Container:
     consent_repo: ConsentRepositoryPort
     decision_repo: DecisionRepositoryPort
     audit_repo: AuditRepositoryPort
+    escalation_repo: EscalationRepositoryPort
     voice_repo: VoiceRepositoryPort
     cache: CachePort
     cache_client: Redis
@@ -146,6 +149,7 @@ def build_container(settings: Settings) -> Container:
         consent_repo=SqlAlchemyConsentRepository(session_factory),
         decision_repo=SqlAlchemyDecisionRepository(session_factory),
         audit_repo=SqlAlchemyAuditRepository(session_factory),
+        escalation_repo=SqlAlchemyEscalationRepository(session_factory),
         voice_repo=SqlAlchemyVoiceRepository(session_factory),
         cache=RedisCache(cache_client),
         cache_client=cache_client,

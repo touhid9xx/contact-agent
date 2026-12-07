@@ -180,6 +180,19 @@ class SqlAlchemyNotificationRepository:
             ).all()
         return [(row[0], str(row[1]), int(row[2])) for row in rows]
 
+    def list_by_status(
+        self, status: NotificationStatus, *, limit: int = 100, offset: int = 0
+    ) -> list[Notification]:
+        with self._session_factory() as session:
+            models = session.scalars(
+                select(NotificationModel)
+                .where(NotificationModel.status == status.value)
+                .order_by(NotificationModel.sent_at.asc())
+                .limit(limit)
+                .offset(offset)
+            ).all()
+        return [_to_entity(model) for model in models]
+
     def update(self, notification: Notification) -> Notification:
         try:
             with self._session_factory() as session:

@@ -34,6 +34,7 @@ def test_settings() -> Settings:
         opencode_api_token=SecretStr("test-token-not-used"),
         kafka_consumer_enabled=False,
         scheduler_enabled=False,
+        webhook_secret="test-webhook-secret",
     )
 
 

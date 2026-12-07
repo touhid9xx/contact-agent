@@ -106,6 +106,11 @@ class SqlAlchemyContractRepository:
             )
         return _to_entity(model) if model is not None else None
 
+    def get_by_id_any_tenant(self, contract_id: UUID) -> Contract | None:
+        with self._session_factory() as session:
+            model = session.get(ContractModel, contract_id)
+        return _to_entity(model) if model is not None else None
+
     def get_by_hash(self, tenant_id: TenantId, pdf_sha256: str) -> Contract | None:
         with self._session_factory() as session:
             model = session.scalar(
