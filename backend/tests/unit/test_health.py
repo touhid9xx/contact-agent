@@ -17,7 +17,7 @@ def test_readyz_200_with_component_flags(client: TestClient) -> None:
     components = body["components"]
     assert set(components.keys()) == {"db", "kafka", "redis", "smtp", "llm"}
     assert all(isinstance(value, bool) for value in components.values())
-    # Fake LLM adapter counts as ready in the skeleton (real probe lands in B9).
+    # Fake LLM adapter counts as ready (config probe; live HTTP probe deferred).
     assert components["llm"] is True
 
 

@@ -11,6 +11,9 @@ const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? `http://localhost:${PORT}`;
 export default defineConfig({
   testDir: "./e2e",
   timeout: 30_000,
+  // Navigation assertions (toHaveURL) get 10s: cold Turbopack first-compile
+  // of a route under parallel workers can exceed the 5s default (B12).
+  expect: { timeout: 10_000 },
   reporter: "line",
   use: {
     baseURL: BASE_URL,

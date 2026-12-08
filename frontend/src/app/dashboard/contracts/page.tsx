@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight, FileSearch, FileUp } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 
 import { StatusBadge } from "@/components/contracts/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -35,9 +35,13 @@ function ContractsExplorer() {
   const status = parseContractStatusFilter(searchParams.get("status"));
   const [page, setPage] = useState(1);
 
-  useEffect(() => {
+  // Reset to page 1 when the filter changes (adjust-state-during-render
+  // pattern; see escalations page).
+  const [prevStatus, setPrevStatus] = useState(status);
+  if (status !== prevStatus) {
+    setPrevStatus(status);
     setPage(1);
-  }, [status]);
+  }
 
   const { data, isPending, isError } = useContracts(status, page, PAGE_SIZE);
   const contracts = data?.items ?? [];

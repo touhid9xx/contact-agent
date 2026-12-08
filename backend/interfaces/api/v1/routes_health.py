@@ -47,7 +47,8 @@ def _host_port_from_brokers(brokers: str) -> tuple[str, int]:
 def _llm_ok(settings: Settings) -> bool:
     if settings.llm_adapter == "fake":
         return True
-    # Skeleton: "configured" means a token is present. A real HTTP probe lands in B9.
+    # Config probe only: "ready" means a token is present. A live HTTP probe
+    # is deferred (B11 decision #43); the adapter path itself is unit-tested.
     return bool(settings.opencode_api_token.get_secret_value())
 
 

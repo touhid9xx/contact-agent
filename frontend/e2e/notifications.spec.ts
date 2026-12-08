@@ -1,7 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const TENANT_ID = "aec48d9e-81b2-5948-9322-8b64f06d5f47";
-const UPLOADED_BY = "2b7cfb30-1c5b-4254-b5ef-0bd87f61e21f";
 const CONTRACT_ID = "0d7b9fe2-6d63-4d22-8a62-1d26c660e582";
 
 interface MockNotification {

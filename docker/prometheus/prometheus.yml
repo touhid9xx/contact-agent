@@ -6,8 +6,9 @@ scrape_configs:
     static_configs:
       - targets: ["localhost:9090"]
 
-  # API runs natively on the host during dev (uvicorn), scraped via Docker Desktop host alias.
+  # API in the compose lab (service `backend`); for host-native uvicorn dev,
+  # add a second job targeting host.docker.internal:8000 locally.
   - job_name: contract-agent-api
     metrics_path: /metrics
     static_configs:
-      - targets: ["host.docker.internal:8000"]
+      - targets: ["backend:8000"]

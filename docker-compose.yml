@@ -1,6 +1,26 @@
-# B1 dev infra. Full simulation lab (api/worker/textbee/pyVoIP mocks, Grafana
-# provisioning, alert rules) lands in DOCKER-D. Grafana host port is 3001 ->
-# 3000 inside the container (Next.js dev server owns host 3000 from F1 on).
+# Full lab (DOCKER-D): infra + backend + celery beat worker + frontend +
+# mlflow + textbee stub + observability. Grafana host port is 3001 ->
+# 3000 inside the container (Next.js owns host 3000). Secrets come from the
+# repo-root .env (ENCRYPTION_KEY/WEBHOOK_SECRET interpolation); the lab
+# defaults LLM_ADAPTER=fake. Optional: `docker compose --profile av up clamav`.
+x-backend-env: &backend-env
+  LLM_ADAPTER: fake
+  ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+  WEBHOOK_SECRET: ${WEBHOOK_SECRET:-test-webhook-secret}
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_USER: ${POSTGRES_USER:-contract_agent}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-dev-password}
+  POSTGRES_DATABASE: ${POSTGRES_DATABASE:-contract_agent}
+  REDIS_CACHE_URL: redis://redis:6379/0
+  REDIS_QUEUE_URL: redis://redis:6379/1
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  EMAIL_HOST: smtp4dev
+  EMAIL_PORT: "25"
+  TEXTBEE_BASE_URL: http://textbee-stub:8080
+  MLFLOW_TRACKING_URI: http://mlflow:5000
+  DATA_DIR: /data
+  SKIP_VIRUS_SCAN: "true"
 services:
   postgres:
     image: postgres:16-alpine
@@ -41,8 +61,12 @@ services:
       CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      # PLAINTEXT (9092, advertised kafka:9092) for container-to-container lab
+      # traffic; HOST (9094, advertised localhost:9092) for host-native dev.
+      # Controller stays on 9093 so existing KRaft volume metadata stays valid.
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,HOST://:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,HOST://localhost:9092
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
@@ -50,7 +74,7 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
     ports:
-      - "9092:9092"
+      - "9092:9094"
     volumes:
       - kafka-data:/var/lib/kafka/data
     healthcheck:
@@ -81,6 +105,8 @@ services:
       - "3001:3000"
     volumes:
       - grafana-data:/var/lib/grafana
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/grafana/dashboards:/var/lib/grafana/dashboards:ro
 
   jaeger:
     image: jaegertracing/all-in-one:1.60
@@ -98,9 +124,96 @@ services:
       - "2525:25"
       - "8025:80"
 
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: contract-agent-backend:dev
+    restart: unless-stopped
+    environment: *backend-env
+    ports:
+      - "8000:8000"
+    volumes:
+      - backend-data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      smtp4dev:
+        condition: service_started
+      textbee-stub:
+        condition: service_started
+      mlflow:
+        condition: service_started
+    command: >-
+      sh -c "python -m alembic -c backend/alembic.ini upgrade head &&
+      uvicorn backend.main:app --host 0.0.0.0 --port 8000"
+
+  celery:
+    image: contract-agent-backend:dev
+    restart: unless-stopped
+    healthcheck:
+      disable: true
+    environment: *backend-env
+    volumes:
+      - backend-data:/data
+    depends_on:
+      backend:
+        condition: service_healthy
+    command: celery -A backend.composition.worker.celery_app worker --loglevel=INFO --beat
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/ >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.0.0
+    restart: unless-stopped
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --default-artifact-root /mlflow/artifacts
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-data:/mlflow
+
+  textbee-stub:
+    build:
+      context: ./simulation/textbee-stub
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+
+  clamav:
+    image: clamav/clamav:1.4
+    restart: unless-stopped
+    profiles: ["av"]
+    ports:
+      - "3310:3310"
+
 volumes:
   postgres-data:
   redis-data:
   kafka-data:
   prometheus-data:
   grafana-data:
+  backend-data:
+  mlflow-data:

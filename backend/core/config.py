@@ -106,7 +106,7 @@ class Settings(BaseSettings):
 
     webhook_secret: str = ""
 
-    # --- LLM (OpenCode, OpenAI-compatible; adapter lands in B9) ---
+    # --- LLM (OpenCode, OpenAI-compatible; adapters in B9) ---
     opencode_api_token: SecretStr = SecretStr("")
     llm_model: str = "deepseek-v4.1-flash-free"
     llm_base_url: str = "https://opencode.ai/inference/openai/v1"

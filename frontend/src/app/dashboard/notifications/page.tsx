@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -63,9 +63,13 @@ function NotificationsExplorer() {
   const [page, setPage] = useState(1);
   const [resendTarget, setResendTarget] = useState<Notification | null>(null);
 
-  useEffect(() => {
+  // Reset to page 1 when the filter changes (adjust-state-during-render
+  // pattern; see escalations page).
+  const [prevStatus, setPrevStatus] = useState(status);
+  if (status !== prevStatus) {
+    setPrevStatus(status);
     setPage(1);
-  }, [status]);
+  }
 
   const { data, isPending, isError } = useNotifications(status, page, PAGE_SIZE);
   const stats = useDailyStats(30);
