@@ -66,6 +66,7 @@ packages = [
     "backend.infrastructure.drivers.ner_extractor_spacy",
     "backend.infrastructure.drivers.channel_email_smtp",
     "backend.infrastructure.drivers.channel_sms_textbee",
+    "backend.infrastructure.drivers.channel_voice_pyvoip",
     "backend.infrastructure.external",
     "backend.interfaces",
     "backend.interfaces.api",
